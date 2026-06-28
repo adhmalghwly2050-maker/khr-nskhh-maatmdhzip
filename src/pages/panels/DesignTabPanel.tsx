@@ -225,6 +225,8 @@ const DesignTabPanel: React.FC<DesignTabPanelProps> = ({
                   onFdnAssignmentsChange={(asg) => dispatch({ type: 'SET_FDN_ASSIGNMENTS', assignments: asg })}
                   stripFootingsList={state.stripFootingsList}
                   onStripFootingsChange={(list) => dispatch({ type: 'SET_STRIP_FOOTINGS_LIST', list: list })}
+                  userFootings={state.userFootings}
+                  onUserFootingsChange={(f) => dispatch({ type: 'SET_USER_FOOTINGS', footings: f })}
                 />
               )}
 

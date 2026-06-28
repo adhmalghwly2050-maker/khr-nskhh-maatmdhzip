@@ -316,7 +316,12 @@ const Index = () => {
   // Main bottom navigation tab
   const [mainTab, setMainTab] = React.useState<MainTab>('inputs');
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
-  const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+  const [isMobile, setIsMobile] = React.useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
   const [releaseEditorBeamId, setReleaseEditorBeamId] = React.useState<string | null>(null);
   const [releaseEditorData, setReleaseEditorData] = React.useState<BeamEndReleaseState>(createEmptyBeamEndReleases);
   const [releaseEditorDims, setReleaseEditorDims] = React.useState<{ b: number; h: number }>({ b: 200, h: 400 });

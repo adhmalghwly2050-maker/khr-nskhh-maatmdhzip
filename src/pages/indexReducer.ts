@@ -132,6 +132,7 @@ export interface AppState {
   stripFootingsList?: any[];
   foundationResults?: any[];
   foundationMat?: any;
+  userFootings: Record<string, { B: number; L: number; H: number }>;
 }
 
 export type AppAction =
@@ -149,6 +150,7 @@ export type AppAction =
   | { type: 'SET_STRIP_FOOTINGS_LIST'; list: any[] }
   | { type: 'SET_FOUNDATION_RESULTS'; results: any[] }
   | { type: 'SET_FOUNDATION_MAT'; mat: any }
+  | { type: 'SET_USER_FOOTINGS'; footings: Record<string, { B: number; L: number; H: number }> }
   | { type: 'SET_BEAM_B'; value: number }
   | { type: 'SET_BEAM_H'; value: number }
   | { type: 'SET_COL_B'; value: number }
@@ -496,6 +498,7 @@ export const initialState: AppState = {
   ],
   foundationResults: [],
   foundationMat: null,
+  userFootings: {},
 };
 
 // Actions that should NOT be tracked in undo (UI-only actions)
@@ -507,6 +510,7 @@ const NON_UNDOABLE_ACTIONS = new Set([
   'UNDO', 'SAVE_SNAPSHOT', 'CLEAR_SAVED_MESSAGE', 'SET_MODE', 'SELECT_STORY',
   'LOAD_PROJECT', 'RESET_TO_DEFAULT', 'SET_ENGINE', 'SET_IGNORE_SLAB',
   'SET_TRANSIENT_FRAME_END_RELEASES', 'CLEAR_TRANSIENT_FRAME_END_RELEASES',
+  'SET_USER_FOOTINGS',
 ]);
 
 function coreReducer(state: AppState, action: AppAction): AppState {
@@ -706,6 +710,8 @@ function coreReducer(state: AppState, action: AppAction): AppState {
       return { ...state, foundationResults: action.results };
     case 'SET_FOUNDATION_MAT':
       return { ...state, foundationMat: action.mat };
+    case 'SET_USER_FOOTINGS':
+      return { ...state, userFootings: action.footings };
     case 'SET_SUPPORT_REACTIONS':
       return {
         ...state,

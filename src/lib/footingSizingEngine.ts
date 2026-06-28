@@ -30,6 +30,8 @@ export interface SizingResultOption {
   estimatedRebarWeightKg: number; // kg of steel
   overallEfficiency: number; // % (combines utilization & volume efficiency)
   analysis: IsolatedFootingAnalysisResult;
+  isFeasible: boolean;
+  warningAr?: string;
 }
 
 export interface AutoSizingOutput {
@@ -277,6 +279,11 @@ export function solveFootingSizing(
       conservative: { ar: 'الخيار المحافظ', en: 'Conservative Option' }
     };
 
+    const isFeasible = finalAnalysis.soilPressure.qmax <= qall
+      && finalAnalysis.criticalSections.punching_ok
+      && finalAnalysis.criticalSections.wideShearX_ok
+      && finalAnalysis.criticalSections.wideShearY_ok;
+
     return {
       optionName: level,
       titleAr: titleMap[level].ar,
@@ -293,6 +300,8 @@ export function solveFootingSizing(
       estimatedRebarWeightKg: estRebar.rebarWeightKg,
       overallEfficiency: efficiencyVal,
       analysis: finalAnalysis,
+      isFeasible,
+      warningAr: isFeasible ? undefined : `الأبعاد ${B}×${L}×${H} مم تعطي qu=${finalAnalysis.soilPressure.qmax.toFixed(0)} > qall=${qall} أو فشل في قص`,
     };
   };
 
@@ -366,6 +375,11 @@ export function solveFootingSizing(
     const avgUtil_ed  = (bearingUtil_ed + punchUtil_ed + shearUtil_ed) / 3;
     const eff_ed = Math.min(99, Math.max(30, Math.round(avgUtil_ed * 100 + (1.0 / (concreteVol_ed + 0.1)) * 5)));
 
+    const isFeasible_ed = finalAnalysis_ed.soilPressure.qmax <= qall
+      && finalAnalysis_ed.criticalSections.punching_ok
+      && finalAnalysis_ed.criticalSections.wideShearX_ok
+      && finalAnalysis_ed.criticalSections.wideShearY_ok;
+
     return {
       optionName: 'excel_direct',
       titleAr: 'طريقة الإكسيل المباشرة',
@@ -380,6 +394,8 @@ export function solveFootingSizing(
       estimatedRebarWeightKg: estRebar_ed.rebarWeightKg,
       overallEfficiency: eff_ed,
       analysis: finalAnalysis_ed,
+      isFeasible: isFeasible_ed,
+      warningAr: isFeasible_ed ? undefined : `الأبعاد ${B_ed}×${L_ed}×${H_ed} مم تعطي qu=${finalAnalysis_ed.soilPressure.qmax.toFixed(0)} > qall=${qall} أو فشل في قص`,
     };
   };
 

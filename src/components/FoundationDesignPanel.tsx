@@ -77,6 +77,8 @@ interface Props {
   onFdnAssignmentsChange?: (assignments: Record<string, 'isolated' | 'strip' | 'combined' | 'strap'>) => void;
   stripFootingsList?: any[];
   onStripFootingsChange?: (list: any[]) => void;
+  userFootings?: Record<string, { B: number; L: number; H: number }>;
+  onUserFootingsChange?: (f: Record<string, { B: number; L: number; H: number }>) => void;
 }
 
 export default function FoundationDesignPanel({
@@ -95,6 +97,8 @@ export default function FoundationDesignPanel({
   onFdnAssignmentsChange,
   stripFootingsList: propStripFootingsList,
   onStripFootingsChange,
+  userFootings: propUserFootings,
+  onUserFootingsChange,
 }: Props) {
   // --- Active Sub-tabs inside the Footing Panel ---
   const [activeTab, setActiveTab ] = useState<'isolated-footings' | 'autosize' | 'strip-footing' | 'combined-footing' | 'strap-footing' | 'batch' | 'validation' | 'classification' | 'settlement' | 'foundation-data-model' | 'drawings-export'>('isolated-footings');
@@ -288,8 +292,41 @@ export default function FoundationDesignPanel({
     setInteractiveCy(selectedColLoads.Cy);
   }, [selectedColLoads]);
 
-  // Track manual footing dimensions for all columns
-  const [userFootings, setUserFootings] = useState<Record<string, { B: number; L: number; H: number }>>({});
+  // Track manual footing dimensions for all columns — persisted via global state (BUG 1 fix)
+  const [localUserFootings, setLocalUserFootings] = useState<Record<string, { B: number; L: number; H: number }>>(() => {
+    if (propUserFootings && Object.keys(propUserFootings).length > 0) return propUserFootings;
+    try {
+      const saved = localStorage.getItem('civil_user_footings');
+      return saved ? JSON.parse(saved) : {};
+    } catch { return {}; }
+  });
+  const userFootings = propUserFootings !== undefined ? propUserFootings : localUserFootings;
+  const setUserFootings = (updater: Record<string, { B: number; L: number; H: number }> | ((prev: Record<string, { B: number; L: number; H: number }>) => Record<string, { B: number; L: number; H: number }>)) => {
+    const next = typeof updater === 'function' ? updater(userFootings) : updater;
+    setLocalUserFootings(next);
+    onUserFootingsChange?.(next);
+  };
+
+  // Auto-save to localStorage with debounce (ISSUE 7 fix)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try { localStorage.setItem('civil_user_footings', JSON.stringify(userFootings)); } catch {}
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [userFootings]);
+
+  // Restore from localStorage on mount if global state is empty (ISSUE 7 fix)
+  useEffect(() => {
+    if (propUserFootings !== undefined && Object.keys(propUserFootings).length === 0) {
+      try {
+        const saved = localStorage.getItem('civil_user_footings');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Object.keys(parsed).length > 0) onUserFootingsChange?.(parsed);
+        }
+      } catch {}
+    }
+  }, []);
 
   // Shared state for multiple strip footing models
   const [localStripFootingsList, setLocalStripFootingsList] = useState<any[]>(() => [
@@ -923,6 +960,7 @@ export default function FoundationDesignPanel({
           onFoundationDbChange={onFoundationDbChange}
           mat={{ fc, fy }}
           defaultQall={qall}
+          fdnAssignments={fdnAssignments}
         />
       )}
 
@@ -935,6 +973,7 @@ export default function FoundationDesignPanel({
           onFoundationDbChange={onFoundationDbChange}
           mat={{ fc, fy }}
           defaultQall={qall}
+          fdnAssignments={fdnAssignments}
         />
       )}
 

@@ -32,6 +32,7 @@ interface CombinedFootingAnalysisPanelProps {
   onFoundationDbChange?: (db: FoundationDatabase) => void;
   mat?: { fc: number; fy: number };
   defaultQall?: number;
+  fdnAssignments?: Record<string, 'isolated' | 'strip' | 'combined' | 'strap'>;
 }
 
 export default function CombinedFootingAnalysisPanel({
@@ -40,7 +41,8 @@ export default function CombinedFootingAnalysisPanel({
   foundationDb,
   onFoundationDbChange,
   mat = { fc: 25, fy: 420 },
-  defaultQall
+  defaultQall,
+  fdnAssignments,
 }: CombinedFootingAnalysisPanelProps) {
   // Get active combined footings
   const combinedFootingsInDb = useMemo(() => {
@@ -477,7 +479,7 @@ export default function CombinedFootingAnalysisPanel({
                       <SelectValue placeholder="اختر العمود" />
                     </SelectTrigger>
                     <SelectContent>
-                      {columns.filter(c => !c.isRemoved).map(col => (
+                      {columns.filter(c => !c.isRemoved && (!fdnAssignments || !fdnAssignments[c.id] || fdnAssignments[c.id] === 'combined')).map(col => (
                         <SelectItem key={col.id} value={col.id} className="text-xs">{col.id}</SelectItem>
                       ))}
                     </SelectContent>
@@ -490,7 +492,7 @@ export default function CombinedFootingAnalysisPanel({
                       <SelectValue placeholder="اختر العمود" />
                     </SelectTrigger>
                     <SelectContent>
-                      {columns.filter(c => !c.isRemoved && c.id !== col1Select).map(col => (
+                      {columns.filter(c => !c.isRemoved && c.id !== col1Select && (!fdnAssignments || !fdnAssignments[c.id] || fdnAssignments[c.id] === 'combined')).map(col => (
                         <SelectItem key={col.id} value={col.id} className="text-xs">{col.id}</SelectItem>
                       ))}
                     </SelectContent>

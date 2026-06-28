@@ -1,0 +1,3 @@
+- [Foundation state persistence](foundation-state.md) — userFootings must live in AppState (indexReducer), not local useState; dispatched via SET_USER_FOOTINGS.
+- [Mobile isMobile fix](mobile-responsive.md) — isMobile must be reactive useState+useEffect, not static window.innerWidth check.
+- [Phantom footing defaults](phantom-footings.md) — FoundationDrawingsExportPanel strapFootingsList/combinedFootingsList fallback to [] not hardcoded templates.

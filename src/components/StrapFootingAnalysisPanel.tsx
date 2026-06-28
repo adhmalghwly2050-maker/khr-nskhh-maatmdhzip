@@ -31,6 +31,7 @@ interface StrapFootingAnalysisPanelProps {
   onFoundationDbChange?: (db: FoundationDatabase) => void;
   mat?: { fc: number; fy: number };
   defaultQall?: number;
+  fdnAssignments?: Record<string, 'isolated' | 'strip' | 'combined' | 'strap'>;
 }
 
 export default function StrapFootingAnalysisPanel({
@@ -39,7 +40,8 @@ export default function StrapFootingAnalysisPanel({
   foundationDb,
   onFoundationDbChange,
   mat = { fc: 25, fy: 420 },
-  defaultQall
+  defaultQall,
+  fdnAssignments,
 }: StrapFootingAnalysisPanelProps) {
   
   // Custom states for interactive strap modeling
@@ -495,7 +497,7 @@ export default function StrapFootingAnalysisPanel({
                       <SelectValue placeholder="اختر عمود" />
                     </SelectTrigger>
                     <SelectContent>
-                      {columns.filter(c => !c.isRemoved).map(col => (
+                      {columns.filter(c => !c.isRemoved && (!fdnAssignments || !fdnAssignments[c.id] || fdnAssignments[c.id] === 'strap')).map(col => (
                         <SelectItem key={col.id} value={col.id} className="text-xs">{col.id}</SelectItem>
                       ))}
                     </SelectContent>
@@ -508,7 +510,7 @@ export default function StrapFootingAnalysisPanel({
                       <SelectValue placeholder="اختر عمود" />
                     </SelectTrigger>
                     <SelectContent>
-                      {columns.filter(c => !c.isRemoved && c.id !== colExtSelect).map(col => (
+                      {columns.filter(c => !c.isRemoved && c.id !== colExtSelect && (!fdnAssignments || !fdnAssignments[c.id] || fdnAssignments[c.id] === 'strap')).map(col => (
                         <SelectItem key={col.id} value={col.id} className="text-xs">{col.id}</SelectItem>
                       ))}
                     </SelectContent>

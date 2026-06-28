@@ -440,51 +440,7 @@ export default function FoundationDrawingsExportPanel({
       });
     }
 
-    // Default professional templates matching senior engineer level
-    return [
-      {
-        id: 'CF-1',
-        name: 'CF-1 (Rectangular Edge)',
-        shape: 'rectangular' as const,
-        L: 5600,
-        B1: 2400,
-        B2: 2400,
-        H: 700,
-        columns: [
-          { id: 'C_COL_1', cx: 400, cy: 400, x: 450 },
-          { id: 'C_COL_2', cx: 450, cy: 450, x: 4800 }
-        ],
-        topSteelText: '12 Ø 16',
-        botSteelText: '15 Ø 16',
-        transverseSteelText: 'Ø 12 @ 150 c/c',
-        concreteVol: 9.41,
-        formworkArea: 11.20,
-        steelWeightKg: 480,
-        excavationVol: 34.65,
-        backfillVol: 25.24
-      },
-      {
-        id: 'CF-2',
-        name: 'CF-2 (Trapezoidal Property Line)',
-        shape: 'trapezoidal' as const,
-        L: 6000,
-        B1: 2800,
-        B2: 2000,
-        H: 800,
-        columns: [
-          { id: 'C_COL_3', cx: 500, cy: 500, x: 500 },
-          { id: 'C_COL_4', cx: 450, cy: 450, x: 5100 }
-        ],
-        topSteelText: '15 Ø 18',
-        botSteelText: '18 Ø 18',
-        transverseSteelText: 'Ø 14 @ 150 c/c',
-        concreteVol: 11.52,
-        formworkArea: 13.60,
-        steelWeightKg: 620,
-        excavationVol: 41.58,
-        backfillVol: 30.06
-      }
-    ];
+    return [];
   }, [foundationDb]);
 
   const activeCombinedItem = useMemo(() => {
@@ -525,51 +481,7 @@ export default function FoundationDrawingsExportPanel({
       });
     }
 
-    // Default professional templates (such as Nilson concrete textbook example, and leveled offsets)
-    return [
-      {
-        id: 'STRAP-1',
-        name: 'ST-01 (Nilson Benchmark Strap)',
-        S: 3200,
-        L_span: 5000,
-        ext_L: 1800,
-        ext_B: 2400,
-        ext_H: 600,
-        ext_a1: 450,
-        int_L: 2200,
-        int_B: 2200,
-        int_H: 600,
-        beam_b: 400,
-        beam_h: 750,
-        fc: 28,
-        fy: 420,
-        ext_col: { name: 'C1 (Edge Col)', cx: 400, cy: 400, PDead: 440, PLive: 220 },
-        int_col: { name: 'C2 (Int Col)', cx: 450, cy: 450, PDead: 680, PLive: 340 },
-        ext_footing_level: -2.00,
-        int_footing_level: -2.00
-      },
-      {
-        id: 'STRAP-2',
-        name: 'ST-02 (Stepped Level Difference System)',
-        S: 3800,
-        L_span: 5600,
-        ext_L: 2000,
-        ext_B: 2600,
-        ext_H: 700,
-        ext_a1: 500,
-        int_L: 2400,
-        int_B: 2400,
-        int_H: 700,
-        beam_b: 450,
-        beam_h: 800,
-        fc: 30,
-        fy: 420,
-        ext_col: { name: 'C1 (Stepped Edge)', cx: 400, cy: 400, PDead: 500, PLive: 250 },
-        int_col: { name: 'C2 (Stepped Int)', cx: 500, cy: 500, PDead: 750, PLive: 375 },
-        ext_footing_level: -1.50,
-        int_footing_level: -2.10
-      }
-    ];
+    return [];
   }, [foundationDb]);
 
   const activeStrapItem = useMemo(() => {
