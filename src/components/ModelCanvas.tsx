@@ -19,6 +19,7 @@ interface ModelCanvasProps {
   onFrameLongPress?: (id: number) => void;
   onAreaLongPress?: (id: number) => void;
   onNodeLongPress?: (id: number) => void;
+  onEmptyLongPress?: (x: number, y: number) => void;
   selectedNodeId?: number | null;
   selectedFrameId?: number | null;
   selectedAreaId?: number | null;
@@ -31,13 +32,14 @@ interface ModelCanvasProps {
 export default function ModelCanvas({
   nodes, frames, areas, activeTool,
   onCanvasClick, onNodeClick, onFrameClick, onAreaClick,
-  onFrameLongPress, onAreaLongPress, onNodeLongPress,
+  onFrameLongPress, onAreaLongPress, onNodeLongPress, onEmptyLongPress,
   selectedNodeId, selectedFrameId, selectedAreaId,
   pendingNode, columnLabels, frameEndReleases,
   visibleTypes = { nodes: true, beams: true, columns: true, slabs: true },
 }: ModelCanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bgLongPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [mousePos, setMousePos] = useState<{ x: number; y: number } | null>(null);
   const [viewBox, setViewBox] = useState({ x: -2, y: -2, w: 16, h: 18 });
   const [isPanning, setIsPanning] = useState(false);
@@ -192,6 +194,21 @@ export default function ModelCanvas({
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       >
+        {/* Transparent background for empty-space long-press */}
+        <rect
+          x={viewBox.x} y={viewBox.y} width={viewBox.w} height={viewBox.h}
+          fill="transparent"
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            const pos = screenToWorld(e.clientX, e.clientY);
+            bgLongPressTimer.current = setTimeout(() => {
+              onEmptyLongPress?.(pos.x, pos.y);
+            }, 600);
+          }}
+          onPointerUp={() => { if (bgLongPressTimer.current) { clearTimeout(bgLongPressTimer.current); bgLongPressTimer.current = null; } }}
+          onPointerLeave={() => { if (bgLongPressTimer.current) { clearTimeout(bgLongPressTimer.current); bgLongPressTimer.current = null; } }}
+        />
+
         {/* Grid */}
         {Array.from({ length: Math.ceil(viewBox.w) + 1 }, (_, i) => {
           const x = Math.floor(viewBox.x) + i;

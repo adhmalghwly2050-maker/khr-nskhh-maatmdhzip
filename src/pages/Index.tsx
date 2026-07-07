@@ -32,6 +32,7 @@ import BuildingView from "@/components/BuildingView";
 import RebarDetailModal from "@/components/RebarDetailModal";
 import ElementMomentChartModal from "@/components/ElementMomentChartModal";
 import ElementPropertiesDialog from "@/components/ElementPropertiesDialog";
+import AddElementDialog from "@/components/AddElementDialog";
 import AnalysisDiagramDialog from "@/components/AnalysisDiagramDialog";
 import {
   Building2, Layers, Calculator, BarChart3, Ruler, Eye,
@@ -247,6 +248,7 @@ function computeSlabUnionPolygon(slabs: Slab[]): { x: number; y: number }[] | nu
 const Index = () => {
   const [state, dispatch] = useReducer(appReducer, initialState);
   const [longPressSlabId, setLongPressSlabId] = React.useState<string | null>(null);
+  const [addElementDialog, setAddElementDialog] = React.useState<{ open: boolean; x: number; y: number }>({ open: false, x: 0, y: 0 });
   const [tempSlabType, setTempSlabType] = React.useState<'solid' | 'one_way_ribbed'>('solid');
   const [tempDirection, setTempDirection] = React.useState<'auto' | 'X' | 'Y'>('auto');
   const [tempBw, setTempBw] = React.useState<number>(100);
@@ -2931,6 +2933,7 @@ const Index = () => {
                     onNodeLongPress={(nodeId) => dispatch({ type: 'OPEN_ELEM_PROPS', nodeId })}
                     onFrameLongPress={handleFrameLongPress}
                     onAreaLongPress={handleAreaLongPress}
+                    onEmptyLongPress={(x, y) => setAddElementDialog({ open: true, x, y })}
                     selectedNodeId={selectedNodeId}
                     selectedFrameId={selectedFrameId}
                     selectedAreaId={selectedAreaId}
@@ -3995,6 +3998,24 @@ const Index = () => {
         })()}
         onSave={handleElemPropsSave}
         onDelete={handleElemPropsDelete}
+      />
+
+      {/* Add Element Dialog — triggered by long-press on empty canvas */}
+      <AddElementDialog
+        open={addElementDialog.open}
+        onClose={() => setAddElementDialog(d => ({ ...d, open: false }))}
+        defaultX={addElementDialog.x}
+        defaultY={addElementDialog.y}
+        stories={stories}
+        selectedStoryId={selectedStoryId}
+        beamB={beamB}
+        beamH={beamH}
+        colB={colB}
+        colH={colH}
+        colL={colL}
+        onAddColumn={(col) => dispatch({ type: 'ADD_EXTRA_COLUMN', column: col })}
+        onAddBeam={(beam) => dispatch({ type: 'ADD_EXTRA_BEAM', beam })}
+        onAddSlab={(slab) => dispatch({ type: 'ADD_SLAB', slab })}
       />
 
       {/* Analysis Diagram Dialog */}
