@@ -56,6 +56,8 @@ interface ElementPropertiesDialogProps {
     newY1?: number;
     newX2?: number;
     newY2?: number;
+    newColX?: number;
+    newColY?: number;
   }) => void;
   onDelete?: (data: { frameId?: number; areaId?: number; nodeId?: number }) => void;
 }
@@ -85,6 +87,9 @@ export default function ElementPropertiesDialog({
   const [editY1, setEditY1] = useState('0');
   const [editX2, setEditX2] = useState('0');
   const [editY2, setEditY2] = useState('0');
+  // Column coordinate edit state
+  const [editColX, setEditColX] = useState('0');
+  const [editColY, setEditColY] = useState('0');
 
   useEffect(() => {
     setConfirmDelete(false);
@@ -103,6 +108,10 @@ export default function ElementPropertiesDialog({
       setEditY1(nodeI.y.toFixed(3));
       setEditX2(nodeJ.x.toFixed(3));
       setEditY2(nodeJ.y.toFixed(3));
+    }
+    if (frame?.type === 'column' && nodeI) {
+      setEditColX(nodeI.x.toFixed(3));
+      setEditColY(nodeI.y.toFixed(3));
     }
     if (area) {
       setThickness(area.thickness);
@@ -175,12 +184,41 @@ export default function ElementPropertiesDialog({
     const dx = parseFloat(moveX) || 0;
     const dy = parseFloat(moveY) || 0;
     const dz = parseFloat(moveZ) || 0;
-    if (dx === 0 && dy === 0 && dz === 0) { onClose(); return; }
-    if (node) {
+
+    if (isBeam && frame) {
+      const x1 = parseFloat(editX1);
+      const y1 = parseFloat(editY1);
+      const x2 = parseFloat(editX2);
+      const y2 = parseFloat(editY2);
+      const coordsChanged = nodeI && nodeJ && (
+        Math.abs(x1 - nodeI.x) > 0.0001 || Math.abs(y1 - nodeI.y) > 0.0001 ||
+        Math.abs(x2 - nodeJ.x) > 0.0001 || Math.abs(y2 - nodeJ.y) > 0.0001
+      );
+      onSave({
+        frameId: frame.id, b, h,
+        moveX: dx !== 0 ? dx : undefined,
+        moveY: dy !== 0 ? dy : undefined,
+        moveZ: dz !== 0 ? dz : undefined,
+        syncColocated: syncColocated || undefined,
+        ...(coordsChanged ? { newX1: x1, newY1: y1, newX2: x2, newY2: y2 } : {}),
+      });
+    } else if (isColumn && frame) {
+      const cx = parseFloat(editColX);
+      const cy = parseFloat(editColY);
+      const colCoordsChanged = nodeI && (
+        Math.abs(cx - nodeI.x) > 0.0001 || Math.abs(cy - nodeI.y) > 0.0001
+      );
+      onSave({
+        frameId: frame.id, b, h,
+        moveX: dx !== 0 ? dx : undefined,
+        moveY: dy !== 0 ? dy : undefined,
+        ...(colCoordsChanged ? { newColX: cx, newColY: cy } : {}),
+      });
+    } else if (node) {
+      if (dx === 0 && dy === 0 && dz === 0) { onClose(); return; }
       onSave({ nodeId: node.id, restraints: nodeRestraints, moveX: dx || undefined, moveY: dy || undefined, moveZ: dz || undefined });
-    } else if (frame) {
-      onSave({ frameId: frame.id, b, h, moveX: dx || undefined, moveY: dy || undefined, moveZ: dz || undefined, syncColocated: isBeam ? syncColocated : undefined });
     } else if (area) {
+      if (dx === 0 && dy === 0 && dz === 0) { onClose(); return; }
       onSave({ areaId: area.id, thickness, finishLoad, liveLoad, cover, moveX: dx || undefined, moveY: dy || undefined, moveZ: dz || undefined });
     }
     onClose();
@@ -419,36 +457,6 @@ export default function ElementPropertiesDialog({
               </div>
             )}
 
-            {/* Beam Coordinate Edit Section */}
-            {isBeam && nodeI && nodeJ && (
-              <div className="space-y-3 border border-blue-200 dark:border-blue-800 rounded-lg p-3 bg-blue-50/30 dark:bg-blue-950/20">
-                <h4 className="text-sm font-semibold text-blue-700 dark:text-blue-400 flex items-center gap-2">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3h18v18H3z"/><path d="M3 9h18M9 3v18"/></svg>
-                  تعديل إحداثيات الجسر مباشرة (م)
-                </h4>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-muted-foreground font-mono">X₁ (بداية)</label>
-                    <Input type="number" step="0.01" value={editX1} onChange={e => setEditX1(e.target.value)} className="h-9 font-mono text-xs" />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-muted-foreground font-mono">Y₁ (بداية)</label>
-                    <Input type="number" step="0.01" value={editY1} onChange={e => setEditY1(e.target.value)} className="h-9 font-mono text-xs" />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-muted-foreground font-mono">X₂ (نهاية)</label>
-                    <Input type="number" step="0.01" value={editX2} onChange={e => setEditX2(e.target.value)} className="h-9 font-mono text-xs" />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-muted-foreground font-mono">Y₂ (نهاية)</label>
-                    <Input type="number" step="0.01" value={editY2} onChange={e => setEditY2(e.target.value)} className="h-9 font-mono text-xs" />
-                  </div>
-                </div>
-                <div className="text-[9px] text-muted-foreground bg-muted/40 rounded p-2">
-                  الطول المحسوب: {(Math.sqrt((parseFloat(editX2) - parseFloat(editX1)) ** 2 + (parseFloat(editY2) - parseFloat(editY1)) ** 2) || 0).toFixed(3)} م
-                </div>
-              </div>
-            )}
 
             {/* End releases for frames - ETABS style */}
             {frame && nodeI && (
@@ -541,10 +549,81 @@ export default function ElementPropertiesDialog({
           {/* ── تبويب نقل العنصر ── */}
           <TabsContent value="move" className="overflow-y-auto flex-1 px-5 pb-3 mt-0">
             <div className="space-y-5 pt-2">
+
+              {/* ── إحداثيات الجسر المطلقة ── */}
+              {isBeam && nodeI && nodeJ && (
+                <div className="space-y-2 border border-blue-200 dark:border-blue-800 rounded-lg p-3 bg-blue-50/30 dark:bg-blue-950/20">
+                  <h4 className="text-xs font-semibold text-blue-700 dark:text-blue-400 flex items-center gap-1.5">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><line x1="6" y1="9" x2="18" y2="15"/></svg>
+                    تعديل إحداثيات الجسر مباشرة (م)
+                  </h4>
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+                    <div className="col-span-2 text-[10px] text-blue-600 dark:text-blue-400 font-medium">نقطة البداية (I)</div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-muted-foreground font-mono">X₁</label>
+                      <Input type="text" inputMode="decimal" value={editX1}
+                        onChange={e => setEditX1(e.target.value)}
+                        className="h-9 font-mono text-xs" />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-muted-foreground font-mono">Y₁</label>
+                      <Input type="text" inputMode="decimal" value={editY1}
+                        onChange={e => setEditY1(e.target.value)}
+                        className="h-9 font-mono text-xs" />
+                    </div>
+                    <div className="col-span-2 text-[10px] text-blue-600 dark:text-blue-400 font-medium pt-1">نقطة النهاية (J)</div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-muted-foreground font-mono">X₂</label>
+                      <Input type="text" inputMode="decimal" value={editX2}
+                        onChange={e => setEditX2(e.target.value)}
+                        className="h-9 font-mono text-xs" />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-muted-foreground font-mono">Y₂</label>
+                      <Input type="text" inputMode="decimal" value={editY2}
+                        onChange={e => setEditY2(e.target.value)}
+                        className="h-9 font-mono text-xs" />
+                    </div>
+                  </div>
+                  <div className="text-[9px] text-muted-foreground bg-muted/40 rounded px-2 py-1 font-mono">
+                    الطول: {(Math.sqrt(
+                      (parseFloat(editX2) - parseFloat(editX1)) ** 2 +
+                      (parseFloat(editY2) - parseFloat(editY1)) ** 2
+                    ) || 0).toFixed(3)} م
+                  </div>
+                </div>
+              )}
+
+              {/* ── إحداثيات العمود المطلقة ── */}
+              {isColumn && nodeI && (
+                <div className="space-y-2 border border-orange-200 dark:border-orange-800 rounded-lg p-3 bg-orange-50/30 dark:bg-orange-950/20">
+                  <h4 className="text-xs font-semibold text-orange-700 dark:text-orange-400 flex items-center gap-1.5">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="2" width="6" height="20"/></svg>
+                    تعديل موقع العمود مباشرة (م)
+                  </h4>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-muted-foreground font-mono">X (موقع أفقي)</label>
+                      <Input type="text" inputMode="decimal" value={editColX}
+                        onChange={e => setEditColX(e.target.value)}
+                        className="h-9 font-mono text-xs" />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-muted-foreground font-mono">Y (موقع رأسي)</label>
+                      <Input type="text" inputMode="decimal" value={editColY}
+                        onChange={e => setEditColY(e.target.value)}
+                        className="h-9 font-mono text-xs" />
+                    </div>
+                  </div>
+                  <div className="text-[9px] text-muted-foreground bg-muted/40 rounded px-2 py-1 font-mono">
+                    الموقع الحالي: X={nodeI.x.toFixed(3)} م، Y={nodeI.y.toFixed(3)} م
+                  </div>
+                </div>
+              )}
+
               <div className="bg-muted/30 border border-border rounded-lg p-3 text-xs text-muted-foreground space-y-0.5">
-                <p>أدخل مقدار الإزاحة بالمتر في كل اتجاه.</p>
+                <p>أو أدخل مقدار الإزاحة بالمتر في كل اتجاه.</p>
                 <p>موجب (+) = يمين / أعلى / للأمام — سالب (−) = يسار / أسفل / للخلف.</p>
-                <p>يمكن إدخال قيم عشرية مثل <span className="font-mono">1.5</span> أو <span className="font-mono">-2.75</span></p>
               </div>
 
               <div className="space-y-3">

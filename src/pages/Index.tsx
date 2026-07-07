@@ -2074,7 +2074,7 @@ const Index = () => {
           }
         }
         // Persist column dimensions to React state so they survive model rebuilds
-        if (frame.type === 'column' && (data.b != null || data.orientAngle != null || data.moveX != null || data.moveY != null)) {
+        if (frame.type === 'column' && (data.b != null || data.orientAngle != null || data.moveX != null || data.moveY != null || data.newColX != null || data.newColY != null)) {
           // Use the top node (nodeJ) x,y to locate the column in the React state
           const topNode = modelManager.getNode(frame.nodeJ);
           if (topNode) {
@@ -2098,6 +2098,9 @@ const Index = () => {
                 override.x = col.x + (data.moveX ?? 0);
                 override.y = col.y + (data.moveY ?? 0);
               }
+              // Handle direct absolute coordinate assignment
+              if (data.newColX != null) override.x = Number(data.newColX);
+              if (data.newColY != null) override.y = Number(data.newColY);
               dispatch({ type: 'SET_COL_OVERRIDE', colId: col.id, override });
             }
           }
