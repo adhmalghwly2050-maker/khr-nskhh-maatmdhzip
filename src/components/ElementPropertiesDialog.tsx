@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription
 } from '@/components/ui/dialog';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -49,6 +50,7 @@ interface ElementPropertiesDialogProps {
     applyToUpperFloors?: boolean;
     moveX?: number;
     moveY?: number;
+    moveZ?: number;
     syncColocated?: boolean;
     newX1?: number;
     newY1?: number;
@@ -76,6 +78,7 @@ export default function ElementPropertiesDialog({
   // Move state
   const [moveX, setMoveX] = useState('0');
   const [moveY, setMoveY] = useState('0');
+  const [moveZ, setMoveZ] = useState('0');
   const [syncColocated, setSyncColocated] = useState(false);
   // Beam coordinate edit state
   const [editX1, setEditX1] = useState('0');
@@ -88,6 +91,7 @@ export default function ElementPropertiesDialog({
     setApplyToUpperFloors(false);
     setMoveX('0');
     setMoveY('0');
+    setMoveZ('0');
     setSyncColocated(false);
     if (frame) {
       setB(frame.b || 200);
@@ -119,10 +123,14 @@ export default function ElementPropertiesDialog({
   const handleSave = () => {
     const dx = parseFloat(moveX) || 0;
     const dy = parseFloat(moveY) || 0;
+    const dz = parseFloat(moveZ) || 0;
     if (node) {
       onSave({
         nodeId: node.id,
         restraints: nodeRestraints,
+        moveX: dx !== 0 ? dx : undefined,
+        moveY: dy !== 0 ? dy : undefined,
+        moveZ: dz !== 0 ? dz : undefined,
       });
     } else if (frame) {
       const saveData: Parameters<typeof onSave>[0] = {
@@ -134,6 +142,7 @@ export default function ElementPropertiesDialog({
         applyToUpperFloors: isColumn ? applyToUpperFloors : undefined,
         moveX: dx !== 0 ? dx : undefined,
         moveY: dy !== 0 ? dy : undefined,
+        moveZ: dz !== 0 ? dz : undefined,
         syncColocated: isBeam ? syncColocated : undefined,
       };
       if (isBeam) {
@@ -156,7 +165,23 @@ export default function ElementPropertiesDialog({
         areaId: area.id, thickness, finishLoad, liveLoad, cover,
         moveX: dx !== 0 ? dx : undefined,
         moveY: dy !== 0 ? dy : undefined,
+        moveZ: dz !== 0 ? dz : undefined,
       });
+    }
+    onClose();
+  };
+
+  const handleMoveOnly = () => {
+    const dx = parseFloat(moveX) || 0;
+    const dy = parseFloat(moveY) || 0;
+    const dz = parseFloat(moveZ) || 0;
+    if (dx === 0 && dy === 0 && dz === 0) { onClose(); return; }
+    if (node) {
+      onSave({ nodeId: node.id, restraints: nodeRestraints, moveX: dx || undefined, moveY: dy || undefined, moveZ: dz || undefined });
+    } else if (frame) {
+      onSave({ frameId: frame.id, b, h, moveX: dx || undefined, moveY: dy || undefined, moveZ: dz || undefined, syncColocated: isBeam ? syncColocated : undefined });
+    } else if (area) {
+      onSave({ areaId: area.id, thickness, finishLoad, liveLoad, cover, moveX: dx || undefined, moveY: dy || undefined, moveZ: dz || undefined });
     }
     onClose();
   };
@@ -214,237 +239,366 @@ export default function ElementPropertiesDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="overflow-y-auto flex-1 px-5 pb-3 space-y-4">
-          {/* Node Properties */}
-          {isNode && node && (
-            <div className="space-y-4">
-              {/* Coordinates Info */}
-              <div className="bg-muted/30 border border-border rounded-lg p-3 space-y-1 text-xs">
-                <div className="font-semibold text-foreground text-sm mb-1.5 border-b pb-1">موقع وإحداثيات العقدة</div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">الإحداثي X:</span>
-                  <span className="font-mono font-medium">{node.x.toFixed(3)} م</span>
+        <Tabs defaultValue="properties" className="flex flex-col flex-1 overflow-hidden">
+          <TabsList className="mx-5 mb-1 shrink-0 grid w-auto grid-cols-2">
+            <TabsTrigger value="properties">الخصائص</TabsTrigger>
+            <TabsTrigger value="move">نقل العنصر</TabsTrigger>
+          </TabsList>
+
+          {/* ── تبويب الخصائص ── */}
+          <TabsContent value="properties" className="overflow-y-auto flex-1 px-5 pb-3 space-y-4 mt-0">
+            {/* Node Properties */}
+            {isNode && node && (
+              <div className="space-y-4">
+                {/* Coordinates Info */}
+                <div className="bg-muted/30 border border-border rounded-lg p-3 space-y-1 text-xs">
+                  <div className="font-semibold text-foreground text-sm mb-1.5 border-b pb-1">موقع وإحداثيات العقدة</div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">الإحداثي X:</span>
+                    <span className="font-mono font-medium">{node.x.toFixed(3)} م</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">الإحداثي Y:</span>
+                    <span className="font-mono font-medium">{node.y.toFixed(3)} م</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">الإحداثي Z (الارتفاع):</span>
+                    <span className="font-mono font-medium">{node.z.toFixed(3)} م</span>
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">الإحداثي Y:</span>
-                  <span className="font-mono font-medium">{node.y.toFixed(3)} م</span>
+
+                {/* Support Presets */}
+                <div className="space-y-2">
+                  <h4 className="text-sm font-semibold text-foreground">تعيين سريع للركائز (Presets)</h4>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button type="button" variant="outline" className="text-xs h-10 flex items-center gap-1.5"
+                      onClick={() => setNodeRestraints({ ux: true, uy: true, uz: true, rx: true, ry: true, rz: true })}>
+                      <span>🔒 وثاقة (Fixed)</span>
+                    </Button>
+                    <Button type="button" variant="outline" className="text-xs h-10 flex items-center gap-1.5"
+                      onClick={() => setNodeRestraints({ ux: true, uy: true, uz: true, rx: false, ry: false, rz: false })}>
+                      <span>📍 مفصلية (Pinned)</span>
+                    </Button>
+                    <Button type="button" variant="outline" className="text-xs h-10 flex items-center gap-1.5"
+                      onClick={() => setNodeRestraints({ ux: false, uy: false, uz: true, rx: false, ry: false, rz: false })}>
+                      <span>🛞 منزلقة (Roller)</span>
+                    </Button>
+                    <Button type="button" variant="outline" className="text-xs h-10 flex items-center gap-1.5"
+                      onClick={() => setNodeRestraints({ ux: false, uy: false, uz: false, rx: false, ry: false, rz: false })}>
+                      <span>🌐 حرة (Free)</span>
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">الإحداثي Z (الارتفاع):</span>
-                  <span className="font-mono font-medium">{node.z.toFixed(3)} م</span>
+
+                {/* Force/Restraint definition */}
+                <div className="space-y-2">
+                  <h4 className="text-sm font-semibold text-foreground">تحرير الركيزة بالتفصيل (درجات الحرية)</h4>
+                  <p className="text-[10px] text-muted-foreground">U = منع الحركة (إزاحة)، R = منع الدوران (عزم)</p>
+                  <div className="grid grid-cols-3 gap-2 bg-muted/50 rounded-lg p-3">
+                    {([
+                      { key: 'ux', label: 'UX', desc: 'إزاحة X' },
+                      { key: 'uy', label: 'UY', desc: 'إزاحة Y' },
+                      { key: 'uz', label: 'UZ', desc: 'إزاحة Z' },
+                      { key: 'rx', label: 'RX', desc: 'دوران X' },
+                      { key: 'ry', label: 'RY', desc: 'دوران Y' },
+                      { key: 'rz', label: 'RZ', desc: 'دوران Z' },
+                    ] as const).map(({ key, label, desc }) => (
+                      <div key={`node-${key}`} className="flex flex-col items-center gap-0.5">
+                        <ReleaseToggle label={label}
+                          value={nodeRestraints[key]}
+                          onChange={v => setNodeRestraints(prev => ({ ...prev, [key]: v }))} />
+                        <span className="text-[8px] text-muted-foreground">{desc}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
+            )}
 
-              {/* Support Presets */}
-              <div className="space-y-2">
-                <h4 className="text-sm font-semibold text-foreground">تعيين سريع للركائز (Presets)</h4>
+            {/* Dimensions */}
+            {(isBeam || isColumn) && (
+              <div className="space-y-3">
+                <h4 className="text-sm font-semibold text-foreground">الأبعاد (مم)</h4>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs text-muted-foreground">العرض b</label>
+                    <Input type="number" value={b} onChange={e => setB(Number(e.target.value))} className="h-10 font-mono text-sm" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs text-muted-foreground">الارتفاع h</label>
+                    <Input type="number" value={h} onChange={e => setH(Number(e.target.value))} className="h-10 font-mono text-sm" />
+                  </div>
+                </div>
+                {nodeI && (
+                  <div className="text-xs text-muted-foreground">
+                    <span>الطول: </span>
+                    <span className="font-mono">
+                      {nodeI && nodeJ ? Math.sqrt((nodeJ.x - nodeI.x) ** 2 + (nodeJ.y - nodeI.y) ** 2 + (nodeJ.z - nodeI.z) ** 2).toFixed(3) : '—'} م
+                    </span>
+                  </div>
+                )}
+                {isColumn && (
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={handleRotate90}
+                      className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium transition-colors ${
+                        (((orientAngle % 360) + 360) % 360) >= 45 && (((orientAngle % 360) + 360) % 360) < 135
+                          ? 'bg-orange-500 text-white border-orange-500 hover:bg-orange-600'
+                          : 'border-border hover:bg-accent/30'
+                      }`}
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                        <path d="M3 3v5h5"/>
+                      </svg>
+                      {(((orientAngle % 360) + 360) % 360) >= 45 && (((orientAngle % 360) + 360) % 360) < 135
+                        ? 'مدوَّر 90° — اضغط للإلغاء'
+                        : 'تدوير العمود 90°'}
+                    </button>
+                    {(((orientAngle % 360) + 360) % 360) >= 45 && (((orientAngle % 360) + 360) % 360) < 135 && (
+                      <span className="text-[10px] text-orange-600 dark:text-orange-400 font-mono">
+                        b_فعلي={b > h ? b : h} × h_فعلي={b > h ? h : b} مم
+                      </span>
+                    )}
+                  </div>
+                )}
+                {isColumn && hasMultipleStories && (
+                  <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
+                    <Checkbox
+                      id="apply-upper-floors"
+                      checked={applyToUpperFloors}
+                      onCheckedChange={v => setApplyToUpperFloors(!!v)}
+                    />
+                    <label htmlFor="apply-upper-floors" className="text-xs cursor-pointer leading-tight">
+                      تطبيق الأبعاد على الأعمدة في نفس الموقع (الأدوار العلوية)
+                    </label>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {isArea && (
+              <div className="space-y-3">
+                <h4 className="text-sm font-semibold text-foreground">خصائص البلاطة</h4>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs text-muted-foreground">السماكة (مم)</label>
+                    <Input type="number" value={thickness} onChange={e => setThickness(Number(e.target.value))} className="h-10 font-mono text-sm" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs text-muted-foreground">الغطاء (مم)</label>
+                    <Input type="number" value={cover} onChange={e => setCover(Number(e.target.value))} className="h-10 font-mono text-sm" />
+                  </div>
+                </div>
+                <h4 className="text-sm font-semibold text-foreground mt-3">الأحمال المسلطة</h4>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs text-muted-foreground">أحمال التشطيب (kN/m²)</label>
+                    <Input type="number" value={finishLoad} onChange={e => setFinishLoad(Number(e.target.value))} className="h-10 font-mono text-sm" step="0.1" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs text-muted-foreground">الحمل الحي (kN/m²)</label>
+                    <Input type="number" value={liveLoad} onChange={e => setLiveLoad(Number(e.target.value))} className="h-10 font-mono text-sm" step="0.1" />
+                  </div>
+                </div>
+                <div className="bg-muted/50 rounded-lg p-3 space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">الوزن الذاتي</span>
+                    <span className="font-mono">{(thickness / 1000 * 25).toFixed(2)} kN/m²</span>
+                  </div>
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">إجمالي الحمل الميت</span>
+                    <span className="font-mono">{(thickness / 1000 * 25 + finishLoad).toFixed(2)} kN/m²</span>
+                  </div>
+                  <div className="flex justify-between text-xs font-semibold">
+                    <span className="text-muted-foreground">الحمل النهائي (1.2D + 1.6L)</span>
+                    <span className="font-mono">{(1.2 * (thickness / 1000 * 25 + finishLoad) + 1.6 * liveLoad).toFixed(2)} kN/m²</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Beam Coordinate Edit Section */}
+            {isBeam && nodeI && nodeJ && (
+              <div className="space-y-3 border border-blue-200 dark:border-blue-800 rounded-lg p-3 bg-blue-50/30 dark:bg-blue-950/20">
+                <h4 className="text-sm font-semibold text-blue-700 dark:text-blue-400 flex items-center gap-2">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3h18v18H3z"/><path d="M3 9h18M9 3v18"/></svg>
+                  تعديل إحداثيات الجسر مباشرة (م)
+                </h4>
                 <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="text-xs h-10 flex items-center gap-1.5"
-                    onClick={() => setNodeRestraints({ ux: true, uy: true, uz: true, rx: true, ry: true, rz: true })}
-                  >
-                    <span>🔒 وثاقة (Fixed)</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="text-xs h-10 flex items-center gap-1.5"
-                    onClick={() => setNodeRestraints({ ux: true, uy: true, uz: true, rx: false, ry: false, rz: false })}
-                  >
-                    <span>📍 مفصلية (Pinned)</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="text-xs h-10 flex items-center gap-1.5"
-                    onClick={() => setNodeRestraints({ ux: false, uy: false, uz: true, rx: false, ry: false, rz: false })}
-                  >
-                    <span>🛞 منزلقة (Roller)</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="text-xs h-10 flex items-center gap-1.5"
-                    onClick={() => setNodeRestraints({ ux: false, uy: false, uz: false, rx: false, ry: false, rz: false })}
-                  >
-                    <span>🌐 حرة (Free)</span>
-                  </Button>
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-muted-foreground font-mono">X₁ (بداية)</label>
+                    <Input type="number" step="0.01" value={editX1} onChange={e => setEditX1(e.target.value)} className="h-9 font-mono text-xs" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-muted-foreground font-mono">Y₁ (بداية)</label>
+                    <Input type="number" step="0.01" value={editY1} onChange={e => setEditY1(e.target.value)} className="h-9 font-mono text-xs" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-muted-foreground font-mono">X₂ (نهاية)</label>
+                    <Input type="number" step="0.01" value={editX2} onChange={e => setEditX2(e.target.value)} className="h-9 font-mono text-xs" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-muted-foreground font-mono">Y₂ (نهاية)</label>
+                    <Input type="number" step="0.01" value={editY2} onChange={e => setEditY2(e.target.value)} className="h-9 font-mono text-xs" />
+                  </div>
+                </div>
+                <div className="text-[9px] text-muted-foreground bg-muted/40 rounded p-2">
+                  الطول المحسوب: {(Math.sqrt((parseFloat(editX2) - parseFloat(editX1)) ** 2 + (parseFloat(editY2) - parseFloat(editY1)) ** 2) || 0).toFixed(3)} م
                 </div>
               </div>
+            )}
 
-              {/* Force/Restraint definition */}
+            {/* End releases for frames - ETABS style */}
+            {frame && nodeI && (
               <div className="space-y-2">
-                <h4 className="text-sm font-semibold text-foreground">تحرير الركيزة بالتفصيل (درجات الحرية)</h4>
-                <p className="text-[10px] text-muted-foreground">U = منع الحركة (إزاحة)، R = منع الدوران (عزم)</p>
+                <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  تحرير الطرف I (بداية العنصر)
+                  <Badge variant="outline" className="text-[10px]">N{frame.nodeI}</Badge>
+                </h4>
+                <p className="text-[10px] text-muted-foreground">U = إزاحة (قوة)، R = دوران (عزم) — مثل ETABS</p>
                 <div className="grid grid-cols-3 gap-2 bg-muted/50 rounded-lg p-3">
                   {([
-                    { key: 'ux', label: 'UX', desc: 'إزاحة X' },
-                    { key: 'uy', label: 'UY', desc: 'إزاحة Y' },
-                    { key: 'uz', label: 'UZ', desc: 'إزاحة Z' },
-                    { key: 'rx', label: 'RX', desc: 'دوران X' },
-                    { key: 'ry', label: 'RY', desc: 'دوران Y' },
-                    { key: 'rz', label: 'RZ', desc: 'دوران Z' },
+                    { key: 'ux', label: 'U1', desc: 'محوري' },
+                    { key: 'uy', label: 'U2', desc: 'قص رئيسي' },
+                    { key: 'uz', label: 'U3', desc: 'قص ثانوي' },
+                    { key: 'rx', label: 'R1', desc: 'لَي' },
+                    { key: 'ry', label: 'R2', desc: 'عزم M22' },
+                    { key: 'rz', label: 'R3', desc: 'عزم M33' },
                   ] as const).map(({ key, label, desc }) => (
-                    <div key={`node-${key}`} className="flex flex-col items-center gap-0.5">
-                      <ReleaseToggle label={label}
-                        value={nodeRestraints[key]}
-                        onChange={v => setNodeRestraints(prev => ({ ...prev, [key]: v }))} />
+                    <div key={`i-${key}`} className="flex flex-col items-center gap-0.5">
+                      <ReleaseToggle label={`${label}`}
+                        value={releaseI[key]}
+                        onChange={v => setReleaseI(prev => ({ ...prev, [key]: v }))} />
                       <span className="text-[8px] text-muted-foreground">{desc}</span>
                     </div>
                   ))}
                 </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Dimensions */}
-          {(isBeam || isColumn) && (
-            <div className="space-y-3">
-              <h4 className="text-sm font-semibold text-foreground">الأبعاد (مم)</h4>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground">العرض b</label>
-                  <Input type="number" value={b} onChange={e => setB(Number(e.target.value))} className="h-10 font-mono text-sm" />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground">الارتفاع h</label>
-                  <Input type="number" value={h} onChange={e => setH(Number(e.target.value))} className="h-10 font-mono text-sm" />
+            {frame && nodeJ && (
+              <div className="space-y-2">
+                <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  تحرير الطرف J (نهاية العنصر)
+                  <Badge variant="outline" className="text-[10px]">N{frame.nodeJ}</Badge>
+                </h4>
+                <div className="grid grid-cols-3 gap-2 bg-muted/50 rounded-lg p-3">
+                  {([
+                    { key: 'ux', label: 'U1', desc: 'محوري' },
+                    { key: 'uy', label: 'U2', desc: 'قص رئيسي' },
+                    { key: 'uz', label: 'U3', desc: 'قص ثانوي' },
+                    { key: 'rx', label: 'R1', desc: 'لَي' },
+                    { key: 'ry', label: 'R2', desc: 'عزم M22' },
+                    { key: 'rz', label: 'R3', desc: 'عزم M33' },
+                  ] as const).map(({ key, label, desc }) => (
+                    <div key={`j-${key}`} className="flex flex-col items-center gap-0.5">
+                      <ReleaseToggle label={`${label}`}
+                        value={releaseJ[key]}
+                        onChange={v => setReleaseJ(prev => ({ ...prev, [key]: v }))} />
+                      <span className="text-[8px] text-muted-foreground">{desc}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
-              {nodeI && (
-                <div className="text-xs text-muted-foreground">
-                  <span>الطول: </span>
-                  <span className="font-mono">
-                    {nodeI && nodeJ ? Math.sqrt((nodeJ.x - nodeI.x) ** 2 + (nodeJ.y - nodeI.y) ** 2 + (nodeJ.z - nodeI.z) ** 2).toFixed(3) : '—'} م
-                  </span>
-                </div>
-              )}
-              {isColumn && (
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={handleRotate90}
-                    className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-medium transition-colors ${
-                      (((orientAngle % 360) + 360) % 360) >= 45 && (((orientAngle % 360) + 360) % 360) < 135
-                        ? 'bg-orange-500 text-white border-orange-500 hover:bg-orange-600'
-                        : 'border-border hover:bg-accent/30'
-                    }`}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-                      <path d="M3 3v5h5"/>
-                    </svg>
-                    {(((orientAngle % 360) + 360) % 360) >= 45 && (((orientAngle % 360) + 360) % 360) < 135
-                      ? 'مدوَّر 90° — اضغط للإلغاء'
-                      : 'تدوير العمود 90°'}
-                  </button>
-                  {(((orientAngle % 360) + 360) % 360) >= 45 && (((orientAngle % 360) + 360) % 360) < 135 && (
-                    <span className="text-[10px] text-orange-600 dark:text-orange-400 font-mono">
-                      b_فعلي={b > h ? b : h} × h_فعلي={b > h ? h : b} مم
-                    </span>
-                  )}
-                </div>
-              )}
-              {isColumn && hasMultipleStories && (
-                <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
-                  <Checkbox
-                    id="apply-upper-floors"
-                    checked={applyToUpperFloors}
-                    onCheckedChange={v => setApplyToUpperFloors(!!v)}
-                  />
-                  <label htmlFor="apply-upper-floors" className="text-xs cursor-pointer leading-tight">
-                    تطبيق الأبعاد على الأعمدة في نفس الموقع (الأدوار العلوية)
-                  </label>
-                </div>
-              )}
-            </div>
-          )}
+            )}
 
-          {isArea && (
-            <div className="space-y-3">
-              <h4 className="text-sm font-semibold text-foreground">خصائص البلاطة</h4>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground">السماكة (مم)</label>
-                  <Input type="number" value={thickness} onChange={e => setThickness(Number(e.target.value))} className="h-10 font-mono text-sm" />
+            {/* ETABS instability warnings */}
+            {frame && (() => {
+              const warnings: string[] = [];
+              if (releaseI.ux && releaseJ.ux) warnings.push('⚠️ لا يمكن تحرير U1 (محوري) من كلا الطرفين — عدم استقرار');
+              if (releaseI.uy && releaseJ.uy) warnings.push('⚠️ لا يمكن تحرير U2 (قص) من كلا الطرفين — عدم استقرار');
+              if (releaseI.uz && releaseJ.uz) warnings.push('⚠️ لا يمكن تحرير U3 (قص) من كلا الطرفين — عدم استقرار');
+              if (releaseI.rx && releaseJ.rx) warnings.push('⚠️ لا يمكن تحرير R1 (لَي) من كلا الطرفين — عدم استقرار');
+              if (releaseI.ry && releaseJ.ry && (releaseI.uz || releaseJ.uz))
+                warnings.push('⚠️ R2 من كلا الطرفين مع U3 — عدم استقرار');
+              if (releaseI.rz && releaseJ.rz && (releaseI.uy || releaseJ.uy))
+                warnings.push('⚠️ R3 من كلا الطرفين مع U2 — عدم استقرار');
+              if (warnings.length === 0) return null;
+              return (
+                <div className="space-y-1 bg-destructive/10 border border-destructive/30 rounded-lg p-3">
+                  {warnings.map((w, i) => (
+                    <p key={i} className="text-xs text-destructive font-medium">{w}</p>
+                  ))}
                 </div>
-                <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground">الغطاء (مم)</label>
-                  <Input type="number" value={cover} onChange={e => setCover(Number(e.target.value))} className="h-10 font-mono text-sm" />
-                </div>
+              );
+            })()}
+
+            {/* Delete confirmation message */}
+            {confirmDelete && (
+              <div className="bg-destructive/10 border border-destructive/40 rounded-lg p-3">
+                <p className="text-sm text-destructive font-medium text-center">
+                  ⚠️ هل أنت متأكد من حذف {elementTypeLabel}؟
+                </p>
+                <p className="text-xs text-muted-foreground text-center mt-1">
+                  اضغط "حذف العنصر" مرة أخرى للتأكيد
+                </p>
               </div>
-              
-              <h4 className="text-sm font-semibold text-foreground mt-3">الأحمال المسلطة</h4>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground">أحمال التشطيب (kN/m²)</label>
-                  <Input type="number" value={finishLoad} onChange={e => setFinishLoad(Number(e.target.value))} className="h-10 font-mono text-sm" step="0.1" />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground">الحمل الحي (kN/m²)</label>
-                  <Input type="number" value={liveLoad} onChange={e => setLiveLoad(Number(e.target.value))} className="h-10 font-mono text-sm" step="0.1" />
-                </div>
+            )}
+          </TabsContent>
+
+          {/* ── تبويب نقل العنصر ── */}
+          <TabsContent value="move" className="overflow-y-auto flex-1 px-5 pb-3 mt-0">
+            <div className="space-y-5 pt-2">
+              <div className="bg-muted/30 border border-border rounded-lg p-3 text-xs text-muted-foreground space-y-0.5">
+                <p>أدخل مقدار الإزاحة بالمتر في كل اتجاه.</p>
+                <p>موجب (+) = يمين / أعلى / للأمام — سالب (−) = يسار / أسفل / للخلف.</p>
+                <p>يمكن إدخال قيم عشرية مثل <span className="font-mono">1.5</span> أو <span className="font-mono">-2.75</span></p>
               </div>
 
-              <div className="bg-muted/50 rounded-lg p-3 space-y-1">
-                <div className="flex justify-between text-xs">
-                  <span className="text-muted-foreground">الوزن الذاتي</span>
-                  <span className="font-mono">{(thickness / 1000 * 25).toFixed(2)} kN/m²</span>
-                </div>
-                <div className="flex justify-between text-xs">
-                  <span className="text-muted-foreground">إجمالي الحمل الميت</span>
-                  <span className="font-mono">{(thickness / 1000 * 25 + finishLoad).toFixed(2)} kN/m²</span>
-                </div>
-                <div className="flex justify-between text-xs font-semibold">
-                  <span className="text-muted-foreground">الحمل النهائي (1.2D + 1.6L)</span>
-                  <span className="font-mono">{(1.2 * (thickness / 1000 * 25 + finishLoad) + 1.6 * liveLoad).toFixed(2)} kN/m²</span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Move Element Section */}
-          {(isBeam || isColumn || isArea) && (
-            <div className="space-y-3 border border-orange-200 dark:border-orange-800 rounded-lg p-3 bg-orange-50/40 dark:bg-orange-950/20">
-              <h4 className="text-sm font-semibold text-orange-700 dark:text-orange-400 flex items-center gap-2">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>
-                تحريك العنصر (إزاحة نسبية)
-              </h4>
-              <p className="text-[10px] text-muted-foreground">أدخل قيمة الإزاحة بالمتر — موجب لليمين/للأعلى، سالب لليسار/للأسفل</p>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground flex items-center gap-1">
-                    <span className="font-mono font-bold text-blue-600">ΔX</span>
-                    <span className="text-[9px]">(+ يمين / - يسار)</span>
+              <div className="space-y-3">
+                {/* ΔX */}
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium flex items-center gap-2">
+                    <span className="font-mono font-bold text-blue-600 text-base">ΔX</span>
+                    <span className="text-xs text-muted-foreground">(+ يمين / − يسار)</span>
                   </label>
                   <Input
-                    type="number"
-                    step="0.1"
+                    type="text"
+                    inputMode="decimal"
                     value={moveX}
                     onChange={e => setMoveX(e.target.value)}
-                    className="h-10 font-mono text-sm"
+                    className="h-11 font-mono text-base"
                     placeholder="0.00 م"
                   />
                 </div>
-                <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground flex items-center gap-1">
-                    <span className="font-mono font-bold text-green-600">ΔY</span>
-                    <span className="text-[9px]">(+ فوق / - تحت)</span>
+
+                {/* ΔY */}
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium flex items-center gap-2">
+                    <span className="font-mono font-bold text-green-600 text-base">ΔY</span>
+                    <span className="text-xs text-muted-foreground">(+ أعلى / − أسفل)</span>
                   </label>
                   <Input
-                    type="number"
-                    step="0.1"
+                    type="text"
+                    inputMode="decimal"
                     value={moveY}
                     onChange={e => setMoveY(e.target.value)}
-                    className="h-10 font-mono text-sm"
+                    className="h-11 font-mono text-base"
+                    placeholder="0.00 م"
+                  />
+                </div>
+
+                {/* ΔZ */}
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium flex items-center gap-2">
+                    <span className="font-mono font-bold text-purple-600 text-base">ΔZ</span>
+                    <span className="text-xs text-muted-foreground">(+ للأعلى / − للأسفل)</span>
+                  </label>
+                  <Input
+                    type="text"
+                    inputMode="decimal"
+                    value={moveZ}
+                    onChange={e => setMoveZ(e.target.value)}
+                    className="h-11 font-mono text-base"
                     placeholder="0.00 م"
                   />
                 </div>
               </div>
+
               {isBeam && (
-                <div className="flex items-center gap-2 rounded-lg border border-border bg-background/60 px-3 py-2">
+                <div className="flex items-center gap-2 rounded-lg border border-border bg-background/60 px-3 py-2.5">
                   <Checkbox
                     id="sync-colocated"
                     checked={syncColocated}
@@ -455,130 +609,27 @@ export default function ElementPropertiesDialog({
                   </label>
                 </div>
               )}
-            </div>
-          )}
 
-          {/* Beam Coordinate Edit Section */}
-          {isBeam && nodeI && nodeJ && (
-            <div className="space-y-3 border border-blue-200 dark:border-blue-800 rounded-lg p-3 bg-blue-50/30 dark:bg-blue-950/20">
-              <h4 className="text-sm font-semibold text-blue-700 dark:text-blue-400 flex items-center gap-2">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3h18v18H3z"/><path d="M3 9h18M9 3v18"/></svg>
-                تعديل إحداثيات الجسر مباشرة (م)
-              </h4>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <label className="text-[10px] text-muted-foreground font-mono">X₁ (بداية)</label>
-                  <Input type="number" step="0.01" value={editX1} onChange={e => setEditX1(e.target.value)} className="h-9 font-mono text-xs" />
+              {/* Preview of the values */}
+              {(parseFloat(moveX) !== 0 || parseFloat(moveY) !== 0 || parseFloat(moveZ) !== 0) && (
+                <div className="bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800 rounded-lg p-3 text-xs space-y-1">
+                  <div className="font-semibold text-orange-700 dark:text-orange-400 mb-1">ملخص الإزاحة</div>
+                  {parseFloat(moveX) !== 0 && <div className="flex justify-between"><span className="text-muted-foreground">ΔX</span><span className="font-mono font-bold text-blue-600">{parseFloat(moveX) > 0 ? '+' : ''}{parseFloat(moveX).toFixed(3)} م</span></div>}
+                  {parseFloat(moveY) !== 0 && <div className="flex justify-between"><span className="text-muted-foreground">ΔY</span><span className="font-mono font-bold text-green-600">{parseFloat(moveY) > 0 ? '+' : ''}{parseFloat(moveY).toFixed(3)} م</span></div>}
+                  {parseFloat(moveZ) !== 0 && <div className="flex justify-between"><span className="text-muted-foreground">ΔZ</span><span className="font-mono font-bold text-purple-600">{parseFloat(moveZ) > 0 ? '+' : ''}{parseFloat(moveZ).toFixed(3)} م</span></div>}
                 </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] text-muted-foreground font-mono">Y₁ (بداية)</label>
-                  <Input type="number" step="0.01" value={editY1} onChange={e => setEditY1(e.target.value)} className="h-9 font-mono text-xs" />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] text-muted-foreground font-mono">X₂ (نهاية)</label>
-                  <Input type="number" step="0.01" value={editX2} onChange={e => setEditX2(e.target.value)} className="h-9 font-mono text-xs" />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] text-muted-foreground font-mono">Y₂ (نهاية)</label>
-                  <Input type="number" step="0.01" value={editY2} onChange={e => setEditY2(e.target.value)} className="h-9 font-mono text-xs" />
-                </div>
-              </div>
-              <div className="text-[9px] text-muted-foreground bg-muted/40 rounded p-2">
-                الطول المحسوب: {(Math.sqrt((parseFloat(editX2) - parseFloat(editX1)) ** 2 + (parseFloat(editY2) - parseFloat(editY1)) ** 2) || 0).toFixed(3)} م
-              </div>
-            </div>
-          )}
+              )}
 
-          {/* End releases for frames - ETABS style */}
-          {frame && nodeI && (
-            <div className="space-y-2">
-              <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                تحرير الطرف I (بداية العنصر)
-                <Badge variant="outline" className="text-[10px]">N{frame.nodeI}</Badge>
-              </h4>
-              <p className="text-[10px] text-muted-foreground">U = إزاحة (قوة)، R = دوران (عزم) — مثل ETABS</p>
-              <div className="grid grid-cols-3 gap-2 bg-muted/50 rounded-lg p-3">
-                {([
-                  { key: 'ux', label: 'U1', desc: 'محوري' },
-                  { key: 'uy', label: 'U2', desc: 'قص رئيسي' },
-                  { key: 'uz', label: 'U3', desc: 'قص ثانوي' },
-                  { key: 'rx', label: 'R1', desc: 'لَي' },
-                  { key: 'ry', label: 'R2', desc: 'عزم M22' },
-                  { key: 'rz', label: 'R3', desc: 'عزم M33' },
-                ] as const).map(({ key, label, desc }) => (
-                  <div key={`i-${key}`} className="flex flex-col items-center gap-0.5">
-                    <ReleaseToggle label={`${label}`}
-                      value={releaseI[key]}
-                      onChange={v => setReleaseI(prev => ({ ...prev, [key]: v }))} />
-                    <span className="text-[8px] text-muted-foreground">{desc}</span>
-                  </div>
-                ))}
-              </div>
+              <Button onClick={handleMoveOnly} className="w-full min-h-[44px] text-base font-semibold bg-orange-500 hover:bg-orange-600 text-white">
+                <svg className="mr-2" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>
+                حفظ التغييرات — نقل العنصر
+              </Button>
             </div>
-          )}
-
-          {frame && nodeJ && (
-            <div className="space-y-2">
-              <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                تحرير الطرف J (نهاية العنصر)
-                <Badge variant="outline" className="text-[10px]">N{frame.nodeJ}</Badge>
-              </h4>
-              <div className="grid grid-cols-3 gap-2 bg-muted/50 rounded-lg p-3">
-                {([
-                  { key: 'ux', label: 'U1', desc: 'محوري' },
-                  { key: 'uy', label: 'U2', desc: 'قص رئيسي' },
-                  { key: 'uz', label: 'U3', desc: 'قص ثانوي' },
-                  { key: 'rx', label: 'R1', desc: 'لَي' },
-                  { key: 'ry', label: 'R2', desc: 'عزم M22' },
-                  { key: 'rz', label: 'R3', desc: 'عزم M33' },
-                ] as const).map(({ key, label, desc }) => (
-                  <div key={`j-${key}`} className="flex flex-col items-center gap-0.5">
-                    <ReleaseToggle label={`${label}`}
-                      value={releaseJ[key]}
-                      onChange={v => setReleaseJ(prev => ({ ...prev, [key]: v }))} />
-                    <span className="text-[8px] text-muted-foreground">{desc}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* ETABS instability warnings */}
-          {frame && (() => {
-            const warnings: string[] = [];
-            if (releaseI.ux && releaseJ.ux) warnings.push('⚠️ لا يمكن تحرير U1 (محوري) من كلا الطرفين — عدم استقرار');
-            if (releaseI.uy && releaseJ.uy) warnings.push('⚠️ لا يمكن تحرير U2 (قص) من كلا الطرفين — عدم استقرار');
-            if (releaseI.uz && releaseJ.uz) warnings.push('⚠️ لا يمكن تحرير U3 (قص) من كلا الطرفين — عدم استقرار');
-            if (releaseI.rx && releaseJ.rx) warnings.push('⚠️ لا يمكن تحرير R1 (لَي) من كلا الطرفين — عدم استقرار');
-            if (releaseI.ry && releaseJ.ry && (releaseI.uz || releaseJ.uz))
-              warnings.push('⚠️ R2 من كلا الطرفين مع U3 — عدم استقرار');
-            if (releaseI.rz && releaseJ.rz && (releaseI.uy || releaseJ.uy))
-              warnings.push('⚠️ R3 من كلا الطرفين مع U2 — عدم استقرار');
-            if (warnings.length === 0) return null;
-            return (
-              <div className="space-y-1 bg-destructive/10 border border-destructive/30 rounded-lg p-3">
-                {warnings.map((w, i) => (
-                  <p key={i} className="text-xs text-destructive font-medium">{w}</p>
-                ))}
-              </div>
-            );
-          })()}
-
-          {/* Delete confirmation message */}
-          {confirmDelete && (
-            <div className="bg-destructive/10 border border-destructive/40 rounded-lg p-3">
-              <p className="text-sm text-destructive font-medium text-center">
-                ⚠️ هل أنت متأكد من حذف {elementTypeLabel}؟
-              </p>
-              <p className="text-xs text-muted-foreground text-center mt-1">
-                اضغط "حذف العنصر" مرة أخرى للتأكيد
-              </p>
-            </div>
-          )}
-        </div>
+          </TabsContent>
+        </Tabs>
 
         <DialogFooter className="flex-col gap-2 sm:flex-row sm:gap-0 px-5 py-4 border-t shrink-0 bg-background">
-          {/* Delete button - shown when onDelete is provided */}
+          {/* Delete button */}
           {onDelete && (
             <Button
               variant={confirmDelete ? "destructive" : "outline"}

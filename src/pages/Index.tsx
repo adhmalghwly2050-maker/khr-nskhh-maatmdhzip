@@ -2046,9 +2046,10 @@ const Index = () => {
                 dispatch({ type: 'SET_BEAM_OVERRIDE', beamId: matchingBeam.id, override: { b: Number(data.b), h: Number(data.h) } });
               }
               // Handle move by delta
-              if (data.moveX != null || data.moveY != null) {
+              if (data.moveX != null || data.moveY != null || data.moveZ != null) {
                 const dx = data.moveX ?? 0;
                 const dy = data.moveY ?? 0;
+                const dz = data.moveZ ?? 0;
                 if (data.syncColocated) {
                   // Move all beams with the same X,Y coordinates
                   const srcX1 = nodeI.x, srcY1 = nodeI.y, srcX2 = nodeJ.x, srcY2 = nodeJ.y;
@@ -2059,10 +2060,10 @@ const Index = () => {
                      Math.abs(b.x2 - srcX1) < EPS && Math.abs(b.y2 - srcY1) < EPS)
                   );
                   for (const bm of beamsToMove) {
-                    dispatch({ type: 'SET_BEAM_OVERRIDE', beamId: bm.id, override: { x1: bm.x1 + dx, y1: bm.y1 + dy, x2: bm.x2 + dx, y2: bm.y2 + dy } });
+                    dispatch({ type: 'SET_BEAM_OVERRIDE', beamId: bm.id, override: { x1: bm.x1 + dx, y1: bm.y1 + dy, x2: bm.x2 + dx, y2: bm.y2 + dy, ...(dz !== 0 ? { z: (bm.z ?? 0) + dz } : {}) } });
                   }
                 } else {
-                  dispatch({ type: 'SET_BEAM_OVERRIDE', beamId: matchingBeam.id, override: { x1: matchingBeam.x1 + dx, y1: matchingBeam.y1 + dy, x2: matchingBeam.x2 + dx, y2: matchingBeam.y2 + dy } });
+                  dispatch({ type: 'SET_BEAM_OVERRIDE', beamId: matchingBeam.id, override: { x1: matchingBeam.x1 + dx, y1: matchingBeam.y1 + dy, x2: matchingBeam.x2 + dx, y2: matchingBeam.y2 + dy, ...(dz !== 0 ? { z: (matchingBeam.z ?? 0) + dz } : {}) } });
                 }
               }
               // Handle direct coordinate edit
@@ -2123,6 +2124,53 @@ const Index = () => {
       if (node) {
         const supportKey = `${node.x.toFixed(2)}_${node.y.toFixed(2)}_${Math.round(node.z)}`;
         dispatch({ type: 'SET_SUPPORT_RESTRAINTS', posKey: supportKey, restraints: data.restraints });
+      }
+    }
+    // Handle node move by delta — move all columns and beam endpoints at this node's exact X,Y,Z position
+    if (data.nodeId != null && (data.moveX != null || data.moveY != null || data.moveZ != null)) {
+      const node = modelManager.getNode(data.nodeId);
+      if (node) {
+        const EPS = 0.01;
+        const Z_EPS = 50; // mm tolerance for Z (nodes may sit between stories)
+        const dx = data.moveX ?? 0;
+        const dy = data.moveY ?? 0;
+        // Move only columns in the same story (matched by X,Y — columns span stories so use plan position only
+        // but limit to columns whose story elevation is close to this node's Z)
+        const nodeZm = node.z; // node Z is in meters
+        const affectedCols = columns.filter(c => {
+          if (Math.abs(c.x - node.x) >= EPS || Math.abs(c.y - node.y) >= EPS) return false;
+          // Find the story for this column and check elevation proximity
+          const story = stories.find((st: any) => st.id === c.storyId) ?? null;
+          if (story == null) return true; // can't determine story, include it
+          const storyTopZ = ((story.elevation ?? 0) + story.height) / 1000; // convert mm to m
+          const storyBotZ = (story.elevation ?? 0) / 1000;
+          return nodeZm >= storyBotZ - 0.1 && nodeZm <= storyTopZ + 0.1;
+        });
+        for (const col of affectedCols) {
+          dispatch({ type: 'SET_COL_OVERRIDE', colId: col.id, override: { x: col.x + dx, y: col.y + dy } });
+        }
+        // Move beam endpoints that share this node's X,Y position AND are at the same elevation (Z)
+        const affectedBeams = beams.filter(b => {
+          const zMatch = nodeZm != null ? Math.abs((b.z ?? 0) / 1000 - nodeZm) < Z_EPS / 1000 : true;
+          return zMatch && (
+            (Math.abs(b.x1 - node.x) < EPS && Math.abs(b.y1 - node.y) < EPS) ||
+            (Math.abs(b.x2 - node.x) < EPS && Math.abs(b.y2 - node.y) < EPS)
+          );
+        });
+        for (const beam of affectedBeams) {
+          const override: Record<string, number> = {};
+          if (Math.abs(beam.x1 - node.x) < EPS && Math.abs(beam.y1 - node.y) < EPS) {
+            override.x1 = beam.x1 + dx;
+            override.y1 = beam.y1 + dy;
+          }
+          if (Math.abs(beam.x2 - node.x) < EPS && Math.abs(beam.y2 - node.y) < EPS) {
+            override.x2 = beam.x2 + dx;
+            override.y2 = beam.y2 + dy;
+          }
+          if (Object.keys(override).length > 0) {
+            dispatch({ type: 'SET_BEAM_OVERRIDE', beamId: beam.id, override });
+          }
+        }
       }
     }
     if (data.areaId != null && data.thickness != null) {

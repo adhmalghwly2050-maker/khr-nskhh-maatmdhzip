@@ -26,6 +26,38 @@ import type { EvaluatedOption } from '@/generative/types';
 import { generateColumns, generateBeams } from '@/lib/structuralEngine';
 import { findCollinearGroups, mergeCollinearBeams, detectBeamIntersections } from '@/lib/beamUtils';
 
+/** مربع إدخال رقمي يقبل الأرقام السالبة والعشرية أثناء الكتابة — يُرسِل القيمة فقط عند مغادرة الحقل */
+function NumericInput({ value, onCommit, className, step, placeholder }: {
+  value: number;
+  onCommit: (val: number) => void;
+  className?: string;
+  step?: string;
+  placeholder?: string;
+}) {
+  const [local, setLocal] = React.useState(String(value));
+  const isFocused = React.useRef(false);
+  React.useEffect(() => {
+    if (!isFocused.current) setLocal(String(value));
+  }, [value]);
+  return (
+    <Input
+      type="number"
+      step={step ?? 'any'}
+      value={local}
+      className={className}
+      placeholder={placeholder}
+      onFocus={() => { isFocused.current = true; }}
+      onChange={e => setLocal(e.target.value)}
+      onBlur={() => {
+        isFocused.current = false;
+        const parsed = parseFloat(local);
+        if (!isNaN(parsed)) { onCommit(parsed); setLocal(String(parsed)); }
+        else setLocal(String(value));
+      }}
+    />
+  );
+}
+
 interface SlabsInputPanelProps {
   state: AppState;
   dispatch: React.Dispatch<AppAction>;
@@ -216,10 +248,10 @@ const SlabsInputPanel: React.FC<SlabsInputPanelProps> = ({
                                     </>
                                   ) : (
                                     <>
-                                      <TableCell><Input type="number" step="any" inputMode="decimal" value={s.x1} onChange={e => dispatch({ type: 'UPDATE_SLAB', index: i, key: 'x1', value: e.target.value })} className="h-10 w-16 font-mono text-xs" /></TableCell>
-                                      <TableCell><Input type="number" step="any" inputMode="decimal" value={s.y1} onChange={e => dispatch({ type: 'UPDATE_SLAB', index: i, key: 'y1', value: e.target.value })} className="h-10 w-16 font-mono text-xs" /></TableCell>
-                                      <TableCell><Input type="number" step="any" inputMode="decimal" value={s.x2} onChange={e => dispatch({ type: 'UPDATE_SLAB', index: i, key: 'x2', value: e.target.value })} className="h-10 w-16 font-mono text-xs" /></TableCell>
-                                      <TableCell><Input type="number" step="any" inputMode="decimal" value={s.y2} onChange={e => dispatch({ type: 'UPDATE_SLAB', index: i, key: 'y2', value: e.target.value })} className="h-10 w-16 font-mono text-xs" /></TableCell>
+                                      <TableCell><NumericInput value={s.x1} onCommit={val => dispatch({ type: 'UPDATE_SLAB', index: i, key: 'x1', value: String(val) })} className="h-10 w-16 font-mono text-xs" /></TableCell>
+                                      <TableCell><NumericInput value={s.y1} onCommit={val => dispatch({ type: 'UPDATE_SLAB', index: i, key: 'y1', value: String(val) })} className="h-10 w-16 font-mono text-xs" /></TableCell>
+                                      <TableCell><NumericInput value={s.x2} onCommit={val => dispatch({ type: 'UPDATE_SLAB', index: i, key: 'x2', value: String(val) })} className="h-10 w-16 font-mono text-xs" /></TableCell>
+                                      <TableCell><NumericInput value={s.y2} onCommit={val => dispatch({ type: 'UPDATE_SLAB', index: i, key: 'y2', value: String(val) })} className="h-10 w-16 font-mono text-xs" /></TableCell>
                                     </>
                                   )}
                                   <TableCell>
@@ -668,41 +700,36 @@ const SlabsInputPanel: React.FC<SlabsInputPanelProps> = ({
                               <TableCell className="font-mono text-xs text-muted-foreground">{getBeamNodeId(b.x1, b.y1, b.z ?? 0)}</TableCell>
                               <TableCell className="font-mono text-xs text-muted-foreground">{getBeamNodeId(b.x2, b.y2, b.z ?? 0)}</TableCell>
                               <TableCell>
-                                <Input type="number" value={b.x1} className="h-8 w-16 font-mono text-xs"
-                                  onChange={e => {
-                                    const val = parseFloat(e.target.value) || 0;
+                                <NumericInput value={b.x1} className="h-8 w-16 font-mono text-xs"
+                                  onCommit={val => {
                                     if (isExtra) dispatch({ type: 'UPDATE_EXTRA_BEAM', id: b.id, updates: { x1: val } });
                                     else dispatch({ type: 'SET_BEAM_OVERRIDE', beamId: b.id, override: { x1: val } });
                                   }} />
                               </TableCell>
                               <TableCell>
-                                <Input type="number" value={b.y1} className="h-8 w-16 font-mono text-xs"
-                                  onChange={e => {
-                                    const val = parseFloat(e.target.value) || 0;
+                                <NumericInput value={b.y1} className="h-8 w-16 font-mono text-xs"
+                                  onCommit={val => {
                                     if (isExtra) dispatch({ type: 'UPDATE_EXTRA_BEAM', id: b.id, updates: { y1: val } });
                                     else dispatch({ type: 'SET_BEAM_OVERRIDE', beamId: b.id, override: { y1: val } });
                                   }} />
                               </TableCell>
                               <TableCell>
-                                <Input type="number" value={b.x2} className="h-8 w-16 font-mono text-xs"
-                                  onChange={e => {
-                                    const val = parseFloat(e.target.value) || 0;
+                                <NumericInput value={b.x2} className="h-8 w-16 font-mono text-xs"
+                                  onCommit={val => {
                                     if (isExtra) dispatch({ type: 'UPDATE_EXTRA_BEAM', id: b.id, updates: { x2: val } });
                                     else dispatch({ type: 'SET_BEAM_OVERRIDE', beamId: b.id, override: { x2: val } });
                                   }} />
                               </TableCell>
                               <TableCell>
-                                <Input type="number" value={b.y2} className="h-8 w-16 font-mono text-xs"
-                                  onChange={e => {
-                                    const val = parseFloat(e.target.value) || 0;
+                                <NumericInput value={b.y2} className="h-8 w-16 font-mono text-xs"
+                                  onCommit={val => {
                                     if (isExtra) dispatch({ type: 'UPDATE_EXTRA_BEAM', id: b.id, updates: { y2: val } });
                                     else dispatch({ type: 'SET_BEAM_OVERRIDE', beamId: b.id, override: { y2: val } });
                                   }} />
                               </TableCell>
                               <TableCell>
-                                <Input type="number" value={b.z ?? 0} className="h-8 w-16 font-mono text-xs"
-                                  onChange={e => {
-                                    const val = parseFloat(e.target.value) || 0;
+                                <NumericInput value={b.z ?? 0} className="h-8 w-16 font-mono text-xs"
+                                  onCommit={val => {
                                     if (isExtra) dispatch({ type: 'UPDATE_EXTRA_BEAM', id: b.id, updates: { z: val } });
                                     else dispatch({ type: 'SET_BEAM_OVERRIDE', beamId: b.id, override: { z: val } });
                                   }} />
@@ -1704,8 +1731,8 @@ const SlabsInputPanel: React.FC<SlabsInputPanelProps> = ({
                             return (
                               <TableRow key={c.id}>
                                 <TableCell className="font-mono text-xs font-bold">{c.id}</TableCell>
-                                <TableCell><Input type="number" value={c.x} className="h-8 w-16 font-mono text-xs" onChange={e => { const val = parseFloat(e.target.value)||0; if(isExtra) dispatch({type:'UPDATE_EXTRA_COLUMN',id:c.id,updates:{x:val}}); else dispatch({type:'SET_COL_OVERRIDE',colId:c.id,override:{x:val}}); }} /></TableCell>
-                                <TableCell><Input type="number" value={c.y} className="h-8 w-16 font-mono text-xs" onChange={e => { const val = parseFloat(e.target.value)||0; if(isExtra) dispatch({type:'UPDATE_EXTRA_COLUMN',id:c.id,updates:{y:val}}); else dispatch({type:'SET_COL_OVERRIDE',colId:c.id,override:{y:val}}); }} /></TableCell>
+                                <TableCell><NumericInput value={c.x} className="h-8 w-16 font-mono text-xs" onCommit={val => { if(isExtra) dispatch({type:'UPDATE_EXTRA_COLUMN',id:c.id,updates:{x:val}}); else dispatch({type:'SET_COL_OVERRIDE',colId:c.id,override:{x:val}}); }} /></TableCell>
+                                <TableCell><NumericInput value={c.y} className="h-8 w-16 font-mono text-xs" onCommit={val => { if(isExtra) dispatch({type:'UPDATE_EXTRA_COLUMN',id:c.id,updates:{y:val}}); else dispatch({type:'SET_COL_OVERRIDE',colId:c.id,override:{y:val}}); }} /></TableCell>
                                 <TableCell className="text-xs text-muted-foreground whitespace-nowrap">{getStoryLabel(c.storyId)}</TableCell>
                                 <TableCell><Input type="number" value={c.b} className="h-8 w-16 font-mono text-xs" onChange={e => { const val = parseFloat(e.target.value)||0; if(isExtra) dispatch({type:'UPDATE_EXTRA_COLUMN',id:c.id,updates:{b:val}}); else dispatch({type:'SET_COL_OVERRIDE',colId:c.id,override:{b:val}}); }} /></TableCell>
                                 <TableCell><Input type="number" value={c.h} className="h-8 w-16 font-mono text-xs" onChange={e => { const val = parseFloat(e.target.value)||0; if(isExtra) dispatch({type:'UPDATE_EXTRA_COLUMN',id:c.id,updates:{h:val}}); else dispatch({type:'SET_COL_OVERRIDE',colId:c.id,override:{h:val}}); }} /></TableCell>
