@@ -277,19 +277,19 @@ export default function ElementPropertiesDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <Tabs defaultValue="properties" className="flex flex-col flex-1 overflow-hidden">
-          <TabsList className="mx-5 mb-1 shrink-0 grid w-auto grid-cols-2">
+        <Tabs defaultValue={isNode ? 'supports' : 'properties'} className="flex flex-col flex-1 overflow-hidden">
+          <TabsList className={`mx-5 mb-1 shrink-0 grid w-auto ${isNode ? 'grid-cols-3' : 'grid-cols-2'}`}>
             <TabsTrigger value="properties">الخصائص</TabsTrigger>
+            {isNode && <TabsTrigger value="supports">🔩 ركائز</TabsTrigger>}
             <TabsTrigger value="move">نقل العنصر</TabsTrigger>
           </TabsList>
 
           {/* ── تبويب الخصائص ── */}
           <TabsContent value="properties" className="overflow-y-auto flex-1 px-5 pb-3 space-y-4 mt-0">
-            {/* Node Properties */}
+            {/* Node Properties — coordinates only */}
             {isNode && node && (
-              <div className="space-y-4">
-                {/* Coordinates Info */}
-                <div className="bg-muted/30 border border-border rounded-lg p-3 space-y-1 text-xs">
+              <div className="space-y-3">
+                <div className="bg-muted/30 border border-border rounded-lg p-3 space-y-1.5 text-xs">
                   <div className="font-semibold text-foreground text-sm mb-1.5 border-b pb-1">موقع وإحداثيات العقدة</div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">الإحداثي X:</span>
@@ -304,51 +304,19 @@ export default function ElementPropertiesDialog({
                     <span className="font-mono font-medium">{node.z.toFixed(3)} م</span>
                   </div>
                 </div>
-
-                {/* Support Presets */}
-                <div className="space-y-2">
-                  <h4 className="text-sm font-semibold text-foreground">تعيين سريع للركائز (Presets)</h4>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button type="button" variant="outline" className="text-xs h-10 flex items-center gap-1.5"
-                      onClick={() => setNodeRestraints({ ux: true, uy: true, uz: true, rx: true, ry: true, rz: true })}>
-                      <span>🔒 وثاقة (Fixed)</span>
-                    </Button>
-                    <Button type="button" variant="outline" className="text-xs h-10 flex items-center gap-1.5"
-                      onClick={() => setNodeRestraints({ ux: true, uy: true, uz: true, rx: false, ry: false, rz: false })}>
-                      <span>📍 مفصلية (Pinned)</span>
-                    </Button>
-                    <Button type="button" variant="outline" className="text-xs h-10 flex items-center gap-1.5"
-                      onClick={() => setNodeRestraints({ ux: false, uy: false, uz: true, rx: false, ry: false, rz: false })}>
-                      <span>🛞 منزلقة (Roller)</span>
-                    </Button>
-                    <Button type="button" variant="outline" className="text-xs h-10 flex items-center gap-1.5"
-                      onClick={() => setNodeRestraints({ ux: false, uy: false, uz: false, rx: false, ry: false, rz: false })}>
-                      <span>🌐 حرة (Free)</span>
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Force/Restraint definition */}
-                <div className="space-y-2">
-                  <h4 className="text-sm font-semibold text-foreground">تحرير الركيزة بالتفصيل (درجات الحرية)</h4>
-                  <p className="text-[10px] text-muted-foreground">U = منع الحركة (إزاحة)، R = منع الدوران (عزم)</p>
-                  <div className="grid grid-cols-3 gap-2 bg-muted/50 rounded-lg p-3">
-                    {([
-                      { key: 'ux', label: 'UX', desc: 'إزاحة X' },
-                      { key: 'uy', label: 'UY', desc: 'إزاحة Y' },
-                      { key: 'uz', label: 'UZ', desc: 'إزاحة Z' },
-                      { key: 'rx', label: 'RX', desc: 'دوران X' },
-                      { key: 'ry', label: 'RY', desc: 'دوران Y' },
-                      { key: 'rz', label: 'RZ', desc: 'دوران Z' },
-                    ] as const).map(({ key, label, desc }) => (
-                      <div key={`node-${key}`} className="flex flex-col items-center gap-0.5">
-                        <ReleaseToggle label={label}
-                          value={nodeRestraints[key]}
-                          onChange={v => setNodeRestraints(prev => ({ ...prev, [key]: v }))} />
-                        <span className="text-[8px] text-muted-foreground">{desc}</span>
-                      </div>
-                    ))}
-                  </div>
+                {/* Quick summary of active restraints */}
+                <div className="bg-muted/30 border border-border rounded-lg p-3 text-xs space-y-1">
+                  <div className="font-semibold text-foreground text-sm mb-1 border-b pb-1">الركيزة الحالية</div>
+                  {Object.values(nodeRestraints).every(v => !v) ? (
+                    <p className="text-muted-foreground italic">لا توجد ركيزة (عقدة حرة)</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1">
+                      {(['ux','uy','uz','rx','ry','rz'] as const).filter(k => nodeRestraints[k]).map(k => (
+                        <span key={k} className="font-mono bg-primary/10 text-primary px-2 py-0.5 rounded text-[10px] font-bold uppercase">{k}</span>
+                      ))}
+                    </div>
+                  )}
+                  <p className="text-[10px] text-muted-foreground pt-1">للتعديل انتقل إلى تبويب <strong>ركائز</strong></p>
                 </div>
               </div>
             )}
@@ -545,6 +513,152 @@ export default function ElementPropertiesDialog({
               </div>
             )}
           </TabsContent>
+
+          {/* ── تبويب الركائز (للعقد فقط) ── */}
+          {isNode && (
+            <TabsContent value="supports" className="overflow-y-auto flex-1 px-5 pb-4 mt-0">
+              <div className="space-y-4 pt-2">
+
+                {/* Active state badge */}
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs text-muted-foreground">الحالة الحالية:</span>
+                  {Object.values(nodeRestraints).every(v => !v) ? (
+                    <span className="text-xs bg-muted px-2 py-0.5 rounded-full text-muted-foreground">حرة — لا ركيزة</span>
+                  ) : Object.values(nodeRestraints).every(v => v) ? (
+                    <span className="text-xs bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 px-2 py-0.5 rounded-full font-semibold">وثاقة تامة — Fixed</span>
+                  ) : (nodeRestraints.ux && nodeRestraints.uy && nodeRestraints.uz && !nodeRestraints.rx && !nodeRestraints.ry && !nodeRestraints.rz) ? (
+                    <span className="text-xs bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full font-semibold">مفصلية — Pinned</span>
+                  ) : (
+                    <div className="flex gap-1 flex-wrap">
+                      {(['ux','uy','uz','rx','ry','rz'] as const).filter(k => nodeRestraints[k]).map(k => (
+                        <span key={k} className="font-mono bg-primary/10 text-primary px-2 py-0.5 rounded text-[10px] font-bold uppercase">{k}</span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Presets */}
+                <div className="space-y-2">
+                  <h4 className="text-sm font-semibold text-foreground">اختصارات سريعة</h4>
+                  <div className="grid grid-cols-2 gap-2">
+                    {/* Fixed */}
+                    <button type="button"
+                      onClick={() => setNodeRestraints({ ux: true, uy: true, uz: true, rx: true, ry: true, rz: true })}
+                      className={`flex flex-col items-center gap-0.5 px-3 py-2.5 rounded-xl border text-xs font-medium transition-all ${
+                        nodeRestraints.ux && nodeRestraints.uy && nodeRestraints.uz && nodeRestraints.rx && nodeRestraints.ry && nodeRestraints.rz
+                          ? 'bg-red-500 text-white border-red-500 shadow-sm'
+                          : 'border-border hover:bg-accent/30'
+                      }`}>
+                      <span className="text-lg leading-none">🔒</span>
+                      <span className="font-bold">Fixed</span>
+                      <span className="text-[9px] opacity-70 font-mono">UX UY UZ RX RY RZ</span>
+                    </button>
+                    {/* Pinned */}
+                    <button type="button"
+                      onClick={() => setNodeRestraints({ ux: true, uy: true, uz: true, rx: false, ry: false, rz: false })}
+                      className={`flex flex-col items-center gap-0.5 px-3 py-2.5 rounded-xl border text-xs font-medium transition-all ${
+                        nodeRestraints.ux && nodeRestraints.uy && nodeRestraints.uz && !nodeRestraints.rx && !nodeRestraints.ry && !nodeRestraints.rz
+                          ? 'bg-blue-500 text-white border-blue-500 shadow-sm'
+                          : 'border-border hover:bg-accent/30'
+                      }`}>
+                      <span className="text-lg leading-none">📍</span>
+                      <span className="font-bold">Pinned</span>
+                      <span className="text-[9px] opacity-70 font-mono">UX UY UZ</span>
+                    </button>
+                    {/* Roller Z (منزلقة أفقية) */}
+                    <button type="button"
+                      onClick={() => setNodeRestraints({ ux: false, uy: false, uz: true, rx: false, ry: false, rz: false })}
+                      className={`flex flex-col items-center gap-0.5 px-3 py-2.5 rounded-xl border text-xs font-medium transition-all ${
+                        !nodeRestraints.ux && !nodeRestraints.uy && nodeRestraints.uz && !nodeRestraints.rx && !nodeRestraints.ry && !nodeRestraints.rz
+                          ? 'bg-green-500 text-white border-green-500 shadow-sm'
+                          : 'border-border hover:bg-accent/30'
+                      }`}>
+                      <span className="text-lg leading-none">🛞</span>
+                      <span className="font-bold">Roller Z</span>
+                      <span className="text-[9px] opacity-70 font-mono">UZ فقط</span>
+                    </button>
+                    {/* Roller X */}
+                    <button type="button"
+                      onClick={() => setNodeRestraints({ ux: true, uy: false, uz: false, rx: false, ry: false, rz: false })}
+                      className={`flex flex-col items-center gap-0.5 px-3 py-2.5 rounded-xl border text-xs font-medium transition-all ${
+                        nodeRestraints.ux && !nodeRestraints.uy && !nodeRestraints.uz && !nodeRestraints.rx && !nodeRestraints.ry && !nodeRestraints.rz
+                          ? 'bg-green-500 text-white border-green-500 shadow-sm'
+                          : 'border-border hover:bg-accent/30'
+                      }`}>
+                      <span className="text-lg leading-none">↔️</span>
+                      <span className="font-bold">Roller X</span>
+                      <span className="text-[9px] opacity-70 font-mono">UX فقط</span>
+                    </button>
+                    {/* Roller Y */}
+                    <button type="button"
+                      onClick={() => setNodeRestraints({ ux: false, uy: true, uz: false, rx: false, ry: false, rz: false })}
+                      className={`flex flex-col items-center gap-0.5 px-3 py-2.5 rounded-xl border text-xs font-medium transition-all ${
+                        !nodeRestraints.ux && nodeRestraints.uy && !nodeRestraints.uz && !nodeRestraints.rx && !nodeRestraints.ry && !nodeRestraints.rz
+                          ? 'bg-green-500 text-white border-green-500 shadow-sm'
+                          : 'border-border hover:bg-accent/30'
+                      }`}>
+                      <span className="text-lg leading-none">↕️</span>
+                      <span className="font-bold">Roller Y</span>
+                      <span className="text-[9px] opacity-70 font-mono">UY فقط</span>
+                    </button>
+                    {/* Free */}
+                    <button type="button"
+                      onClick={() => setNodeRestraints({ ux: false, uy: false, uz: false, rx: false, ry: false, rz: false })}
+                      className={`flex flex-col items-center gap-0.5 px-3 py-2.5 rounded-xl border text-xs font-medium transition-all ${
+                        Object.values(nodeRestraints).every(v => !v)
+                          ? 'bg-muted text-muted-foreground border-border shadow-sm'
+                          : 'border-border hover:bg-accent/30'
+                      }`}>
+                      <span className="text-lg leading-none">🌐</span>
+                      <span className="font-bold">Free</span>
+                      <span className="text-[9px] opacity-70 font-mono">لا ركيزة</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* DOF toggles */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-sm font-semibold text-foreground">درجات الحرية — تفصيلي</h4>
+                    <span className="text-[10px] text-muted-foreground">تشغيل = مقيَّد</span>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground -mt-1">U = إزاحة (قوة) ، R = دوران (عزم)</p>
+                  <div className="grid grid-cols-3 gap-2 bg-muted/40 rounded-xl p-3">
+                    {([
+                      { key: 'ux', label: 'UX', desc: 'إزاحة X', color: 'text-red-500' },
+                      { key: 'uy', label: 'UY', desc: 'إزاحة Y', color: 'text-green-500' },
+                      { key: 'uz', label: 'UZ', desc: 'إزاحة Z', color: 'text-blue-500' },
+                      { key: 'rx', label: 'RX', desc: 'دوران X', color: 'text-red-400' },
+                      { key: 'ry', label: 'RY', desc: 'دوران Y', color: 'text-green-400' },
+                      { key: 'rz', label: 'RZ', desc: 'دوران Z', color: 'text-blue-400' },
+                    ] as const).map(({ key, label, desc, color }) => (
+                      <div key={`sup-${key}`}
+                        onClick={() => setNodeRestraints(prev => ({ ...prev, [key]: !prev[key] }))}
+                        className={`flex flex-col items-center gap-1 p-2 rounded-lg border cursor-pointer select-none transition-all ${
+                          nodeRestraints[key]
+                            ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                            : 'border-border bg-background hover:bg-accent/20'
+                        }`}>
+                        <span className={`text-xs font-mono font-bold ${nodeRestraints[key] ? 'text-primary-foreground' : color}`}>{label}</span>
+                        <Switch
+                          checked={nodeRestraints[key]}
+                          onCheckedChange={v => setNodeRestraints(prev => ({ ...prev, [key]: v }))}
+                          className="scale-75 pointer-events-none"
+                        />
+                        <span className={`text-[8px] ${nodeRestraints[key] ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}>{desc}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Save button */}
+                <Button onClick={handleSave} className="w-full min-h-[44px] text-base font-semibold">
+                  <svg className="mr-2" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                  حفظ الركيزة
+                </Button>
+              </div>
+            </TabsContent>
+          )}
 
           {/* ── تبويب نقل العنصر ── */}
           <TabsContent value="move" className="overflow-y-auto flex-1 px-5 pb-3 mt-0">
