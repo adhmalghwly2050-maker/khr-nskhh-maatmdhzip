@@ -40,6 +40,8 @@ export default function ModelCanvas({
   const svgRef = useRef<SVGSVGElement>(null);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bgLongPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bgTouchStartPos = useRef<{ x: number; y: number } | null>(null);
+  const elemTouchStartPos = useRef<{ x: number; y: number } | null>(null);
   const [mousePos, setMousePos] = useState<{ x: number; y: number } | null>(null);
   const [viewBox, setViewBox] = useState({ x: -2, y: -2, w: 16, h: 18 });
   const [isPanning, setIsPanning] = useState(false);
@@ -97,14 +99,44 @@ export default function ModelCanvas({
 
   // Touch handlers for mobile
   const handleTouchStart = useCallback((e: React.TouchEvent<SVGSVGElement>) => {
-    if (e.touches.length === 1 && activeTool === 'select') {
-      const touch = e.touches[0];
+    // Cancel bg long-press immediately on multi-touch (pinch)
+    if (e.touches.length > 1) {
+      if (bgLongPressTimer.current) { clearTimeout(bgLongPressTimer.current); bgLongPressTimer.current = null; }
+      bgTouchStartPos.current = null;
+      return;
+    }
+    // Single touch reaching SVG = empty canvas space (element touches stop propagation)
+    const touch = e.touches[0];
+    bgTouchStartPos.current = { x: touch.clientX, y: touch.clientY };
+    if (bgLongPressTimer.current) clearTimeout(bgLongPressTimer.current);
+    bgLongPressTimer.current = setTimeout(() => {
+      if (bgTouchStartPos.current) {
+        const pos = screenToWorld(bgTouchStartPos.current.x, bgTouchStartPos.current.y);
+        onEmptyLongPress?.(pos.x, pos.y);
+      }
+      bgTouchStartPos.current = null;
+    }, 700);
+    // Also start panning
+    if (activeTool === 'select') {
       setPanStart({ x: touch.clientX, y: touch.clientY, vbx: viewBox.x, vby: viewBox.y });
       setIsPanning(true);
     }
-  }, [activeTool, viewBox]);
+  }, [activeTool, viewBox, screenToWorld, onEmptyLongPress]);
 
   const handleTouchMove = useCallback((e: React.TouchEvent<SVGSVGElement>) => {
+    // Cancel bg long-press on any significant movement or multi-touch
+    if (e.touches.length >= 2) {
+      if (bgLongPressTimer.current) { clearTimeout(bgLongPressTimer.current); bgLongPressTimer.current = null; }
+      bgTouchStartPos.current = null;
+    } else if (e.touches.length === 1 && bgTouchStartPos.current) {
+      const touch = e.touches[0];
+      const dx = Math.abs(touch.clientX - bgTouchStartPos.current.x);
+      const dy = Math.abs(touch.clientY - bgTouchStartPos.current.y);
+      if (dx > 12 || dy > 12) {
+        if (bgLongPressTimer.current) { clearTimeout(bgLongPressTimer.current); bgLongPressTimer.current = null; }
+        bgTouchStartPos.current = null;
+      }
+    }
     if (e.touches.length === 2) {
       // Pinch to zoom
       e.preventDefault();
@@ -131,6 +163,9 @@ export default function ModelCanvas({
   }, [isPanning, panStart, viewBox]);
 
   const handleTouchEnd = useCallback((e: React.TouchEvent<SVGSVGElement>) => {
+    // Cancel bg long-press on any finger lift
+    if (bgLongPressTimer.current) { clearTimeout(bgLongPressTimer.current); bgLongPressTimer.current = null; }
+    bgTouchStartPos.current = null;
     if (e.touches.length === 0) {
       if (!isPanning && activeTool !== 'select') {
         // Tap to select/add
@@ -194,19 +229,19 @@ export default function ModelCanvas({
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       >
-        {/* Transparent background for empty-space long-press */}
+        {/* Transparent background — desktop mouse long-press for empty canvas */}
         <rect
           x={viewBox.x} y={viewBox.y} width={viewBox.w} height={viewBox.h}
           fill="transparent"
-          onPointerDown={(e) => {
+          onMouseDown={(e) => {
             if (e.button !== 0) return;
             const pos = screenToWorld(e.clientX, e.clientY);
             bgLongPressTimer.current = setTimeout(() => {
               onEmptyLongPress?.(pos.x, pos.y);
-            }, 600);
+            }, 650);
           }}
-          onPointerUp={() => { if (bgLongPressTimer.current) { clearTimeout(bgLongPressTimer.current); bgLongPressTimer.current = null; } }}
-          onPointerLeave={() => { if (bgLongPressTimer.current) { clearTimeout(bgLongPressTimer.current); bgLongPressTimer.current = null; } }}
+          onMouseUp={() => { if (bgLongPressTimer.current) { clearTimeout(bgLongPressTimer.current); bgLongPressTimer.current = null; } }}
+          onMouseLeave={() => { if (bgLongPressTimer.current) { clearTimeout(bgLongPressTimer.current); bgLongPressTimer.current = null; } }}
         />
 
         {/* Grid */}
@@ -236,11 +271,12 @@ export default function ModelCanvas({
           return (
             <g key={`a${area.id}`}
               onClick={(e) => { e.stopPropagation(); onAreaClick(area.id); }}
-              onPointerDown={() => {
-                longPressTimer.current = setTimeout(() => { onAreaLongPress?.(area.id); }, 500);
-              }}
-              onPointerUp={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
-              onPointerLeave={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
+              onMouseDown={(e) => { e.stopPropagation(); longPressTimer.current = setTimeout(() => { onAreaLongPress?.(area.id); }, 500); }}
+              onMouseUp={(e) => { e.stopPropagation(); if (longPressTimer.current) { clearTimeout(longPressTimer.current); longPressTimer.current = null; } }}
+              onMouseLeave={() => { if (longPressTimer.current) { clearTimeout(longPressTimer.current); longPressTimer.current = null; } }}
+              onTouchStart={(e) => { e.stopPropagation(); const t=e.touches[0]; elemTouchStartPos.current={x:t.clientX,y:t.clientY}; longPressTimer.current = setTimeout(() => { onAreaLongPress?.(area.id); }, 500); }}
+              onTouchEnd={(e) => { e.stopPropagation(); elemTouchStartPos.current=null; if (longPressTimer.current) { clearTimeout(longPressTimer.current); longPressTimer.current = null; } }}
+              onTouchMove={(e) => { if (elemTouchStartPos.current && longPressTimer.current) { const t=e.touches[0]; if(Math.abs(t.clientX-elemTouchStartPos.current.x)>10||Math.abs(t.clientY-elemTouchStartPos.current.y)>10){clearTimeout(longPressTimer.current);longPressTimer.current=null;elemTouchStartPos.current=null;} } }}
             >
               <polygon points={points} className="element-slab" strokeWidth={isSelected ? "0.08" : "0.04"}
                 style={isSelected ? { stroke: 'hsl(var(--accent))', strokeWidth: '0.08' } : {}} />
@@ -277,11 +313,12 @@ export default function ModelCanvas({
           return (
             <g key={`f${frame.id}`}
               onClick={(e) => { e.stopPropagation(); onFrameClick(frame.id); }}
-              onPointerDown={() => {
-                longPressTimer.current = setTimeout(() => { onFrameLongPress?.(frame.id); }, 500);
-              }}
-              onPointerUp={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
-              onPointerLeave={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
+              onMouseDown={(e) => { e.stopPropagation(); longPressTimer.current = setTimeout(() => { onFrameLongPress?.(frame.id); }, 500); }}
+              onMouseUp={(e) => { e.stopPropagation(); if (longPressTimer.current) { clearTimeout(longPressTimer.current); longPressTimer.current = null; } }}
+              onMouseLeave={() => { if (longPressTimer.current) { clearTimeout(longPressTimer.current); longPressTimer.current = null; } }}
+              onTouchStart={(e) => { e.stopPropagation(); const t=e.touches[0]; elemTouchStartPos.current={x:t.clientX,y:t.clientY}; longPressTimer.current = setTimeout(() => { onFrameLongPress?.(frame.id); }, 500); }}
+              onTouchEnd={(e) => { e.stopPropagation(); elemTouchStartPos.current=null; if (longPressTimer.current) { clearTimeout(longPressTimer.current); longPressTimer.current = null; } }}
+              onTouchMove={(e) => { if (elemTouchStartPos.current && longPressTimer.current) { const t=e.touches[0]; if(Math.abs(t.clientX-elemTouchStartPos.current.x)>10||Math.abs(t.clientY-elemTouchStartPos.current.y)>10){clearTimeout(longPressTimer.current);longPressTimer.current=null;elemTouchStartPos.current=null;} } }}
             >
               <line x1={ni.x} y1={-ni.y} x2={nj.x} y2={-nj.y}
                 className="element-beam" strokeWidth={isSelected ? "0.12" : "0.06"}
@@ -314,15 +351,14 @@ export default function ModelCanvas({
           const ny = -node.y;
           return (
             <g key={`n${node.id}`}
-              onClick={(e) => { 
-                e.stopPropagation(); onNodeClick(node.id); 
-              }}
+              onClick={(e) => { e.stopPropagation(); onNodeClick(node.id); }}
               style={{ cursor: 'pointer' }}
-              onPointerDown={() => {
-                longPressTimer.current = setTimeout(() => { onNodeLongPress?.(node.id); }, 500);
-              }}
-              onPointerUp={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
-              onPointerLeave={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
+              onMouseDown={(e) => { e.stopPropagation(); longPressTimer.current = setTimeout(() => { onNodeLongPress?.(node.id); }, 500); }}
+              onMouseUp={(e) => { e.stopPropagation(); if (longPressTimer.current) { clearTimeout(longPressTimer.current); longPressTimer.current = null; } }}
+              onMouseLeave={() => { if (longPressTimer.current) { clearTimeout(longPressTimer.current); longPressTimer.current = null; } }}
+              onTouchStart={(e) => { e.stopPropagation(); const t=e.touches[0]; elemTouchStartPos.current={x:t.clientX,y:t.clientY}; longPressTimer.current = setTimeout(() => { onNodeLongPress?.(node.id); }, 500); }}
+              onTouchEnd={(e) => { e.stopPropagation(); elemTouchStartPos.current=null; if (longPressTimer.current) { clearTimeout(longPressTimer.current); longPressTimer.current = null; } }}
+              onTouchMove={(e) => { if (elemTouchStartPos.current && longPressTimer.current) { const t=e.touches[0]; if(Math.abs(t.clientX-elemTouchStartPos.current.x)>10||Math.abs(t.clientY-elemTouchStartPos.current.y)>10){clearTimeout(longPressTimer.current);longPressTimer.current=null;elemTouchStartPos.current=null;} } }}
             >
               <circle cx={node.x} cy={ny} r={isSelected ? 0.15 : 0.1}
                 className="element-node"
@@ -351,11 +387,12 @@ export default function ModelCanvas({
             <g key={`c${frame.id}`}
               onClick={(e) => { e.stopPropagation(); onFrameClick(frame.id); }}
               style={{ cursor: 'pointer' }}
-              onPointerDown={() => {
-                longPressTimer.current = setTimeout(() => { onFrameLongPress?.(frame.id); }, 500);
-              }}
-              onPointerUp={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
-              onPointerLeave={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); }}
+              onMouseDown={(e) => { e.stopPropagation(); longPressTimer.current = setTimeout(() => { onFrameLongPress?.(frame.id); }, 500); }}
+              onMouseUp={(e) => { e.stopPropagation(); if (longPressTimer.current) { clearTimeout(longPressTimer.current); longPressTimer.current = null; } }}
+              onMouseLeave={() => { if (longPressTimer.current) { clearTimeout(longPressTimer.current); longPressTimer.current = null; } }}
+              onTouchStart={(e) => { e.stopPropagation(); const t=e.touches[0]; elemTouchStartPos.current={x:t.clientX,y:t.clientY}; longPressTimer.current = setTimeout(() => { onFrameLongPress?.(frame.id); }, 500); }}
+              onTouchEnd={(e) => { e.stopPropagation(); elemTouchStartPos.current=null; if (longPressTimer.current) { clearTimeout(longPressTimer.current); longPressTimer.current = null; } }}
+              onTouchMove={(e) => { if (elemTouchStartPos.current && longPressTimer.current) { const t=e.touches[0]; if(Math.abs(t.clientX-elemTouchStartPos.current.x)>10||Math.abs(t.clientY-elemTouchStartPos.current.y)>10){clearTimeout(longPressTimer.current);longPressTimer.current=null;elemTouchStartPos.current=null;} } }}
             >
               <rect x={topNode.x - 0.25} y={ny - 0.25} width="0.5" height="0.5"
                 fill="transparent" />

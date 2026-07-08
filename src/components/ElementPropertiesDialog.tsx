@@ -269,20 +269,26 @@ export default function ElementPropertiesDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
-      <DialogContent className="max-w-md flex flex-col gap-0 p-0 overflow-hidden" style={{ maxHeight: '92dvh' }}>
-        <DialogHeader className="px-5 pt-5 pb-3 shrink-0">
+      <DialogContent
+        className="w-[calc(100%-16px)] max-w-md p-0 gap-0 flex flex-col overflow-hidden"
+        style={{ maxHeight: '90dvh', height: 'min(90dvh, 680px)' }}
+        dir="rtl"
+      >
+        <DialogHeader className="px-5 pt-4 pb-2 shrink-0 border-b">
           <DialogTitle className="text-base">{title}</DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
             تعديل خصائص وأبعاد العنصر وحرية الأطراف
           </DialogDescription>
         </DialogHeader>
 
-        <Tabs defaultValue={isNode ? 'supports' : 'properties'} className="flex flex-col flex-1 overflow-hidden">
-          <TabsList className={`mx-5 mb-1 shrink-0 grid w-auto ${isNode ? 'grid-cols-3' : 'grid-cols-2'}`}>
-            <TabsTrigger value="properties">الخصائص</TabsTrigger>
-            {isNode && <TabsTrigger value="supports">🔩 ركائز</TabsTrigger>}
-            <TabsTrigger value="move">نقل العنصر</TabsTrigger>
-          </TabsList>
+        <Tabs defaultValue={isNode ? 'supports' : 'properties'} className="flex flex-col flex-1 min-h-0">
+          <div className="px-4 pt-3 pb-2 shrink-0">
+            <TabsList className={`w-full grid ${isNode ? 'grid-cols-3' : 'grid-cols-2'}`}>
+              <TabsTrigger value="properties">الخصائص</TabsTrigger>
+              {isNode && <TabsTrigger value="supports">🔩 ركائز</TabsTrigger>}
+              <TabsTrigger value="move">نقل العنصر</TabsTrigger>
+            </TabsList>
+          </div>
 
           {/* ── تبويب الخصائص ── */}
           <TabsContent value="properties" className="overflow-y-auto flex-1 px-5 pb-3 space-y-4 mt-0">
