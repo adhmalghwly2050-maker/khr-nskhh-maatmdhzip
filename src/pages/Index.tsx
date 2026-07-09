@@ -3842,6 +3842,45 @@ const Index = () => {
               dispatch({ type: 'RESET_ANALYSIS' });
             }
           }}
+          onMoveElement={({ elementType, elementId, dx, dy, dz, x1, y1, x2, y2, newX, newY }) => {
+            const EPS = 0.01;
+            if (elementType === 'beam') {
+              const beam = beams.find(b => b.id === elementId);
+              if (beam) {
+                if (x1 != null) {
+                  // absolute coordinate edit
+                  dispatch({ type: 'SET_BEAM_OVERRIDE', beamId: elementId, override: { x1, y1: y1!, x2: x2!, y2: y2! } });
+                } else if (dx != null || dy != null) {
+                  const ddx = dx ?? 0, ddy = dy ?? 0, ddz = dz ?? 0;
+                  dispatch({ type: 'SET_BEAM_OVERRIDE', beamId: elementId, override: {
+                    x1: beam.x1 + ddx, y1: beam.y1 + ddy,
+                    x2: beam.x2 + ddx, y2: beam.y2 + ddy,
+                    ...(ddz !== 0 ? { z: (beam.z ?? 0) + ddz } : {}),
+                  }});
+                }
+              }
+            } else if (elementType === 'column') {
+              const col = columns.find(c => c.id === elementId);
+              if (col) {
+                if (newX != null) {
+                  dispatch({ type: 'SET_COL_OVERRIDE', colId: elementId, override: { x: newX, y: newY! } });
+                } else if (dx != null || dy != null) {
+                  dispatch({ type: 'SET_COL_OVERRIDE', colId: elementId, override: {
+                    x: col.x + (dx ?? 0), y: col.y + (dy ?? 0),
+                  }});
+                }
+              }
+            } else if (elementType === 'slab') {
+              if (dx != null || dy != null) {
+                const slabIdx = slabs.findIndex(s => s.id === elementId);
+                if (slabIdx !== -1) {
+                  dispatch({ type: 'MOVE_SLAB', index: slabIdx, dx: dx ?? 0, dy: dy ?? 0 });
+                }
+              }
+            }
+            dispatch({ type: 'INC_MODEL_VERSION' });
+            dispatch({ type: 'RESET_ANALYSIS' });
+          }}
         />
       )}
 
