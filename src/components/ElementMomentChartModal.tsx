@@ -73,9 +73,14 @@ export default function ElementMomentChartModal({
   const [activeTab, setActiveTab] = useState<string>('moment');
 
   // ── beam section edit ──
-  const currentBeam = useMemo(() =>
-    elementType === 'beam' ? beams.find(b => b.id === elementId) ?? null : null,
-  [elementType, elementId, beams]);
+  const currentBeam = useMemo(() => {
+    if (elementType !== 'beam') return null;
+    // Split-beam IDs look like "B5-0", "B5-1" — try exact match first, then parent
+    const exact = beams.find(b => b.id === elementId);
+    if (exact) return exact;
+    const parentId = elementId.includes('-') ? elementId.slice(0, elementId.lastIndexOf('-')) : null;
+    return parentId ? (beams.find(b => b.id === parentId) ?? null) : null;
+  }, [elementType, elementId, beams]);
 
   const currentColumn = useMemo(() =>
     elementType === 'column' ? columns.find(c => c.id === elementId) ?? null : null,
